@@ -1,0 +1,175 @@
+﻿[ 
+	{
+		"campo":"customfield_24132", "opciones": [
+			{ "id":"23758", "opcion": "Incidente" },
+			{ "id":"23759", "opcion": "Petición" }
+		]
+	},
+	{
+		"campo":"customfield_24133", "opciones": [
+			{ "id":"23760", "opcion": "Abonos" },
+			{ "id":"23761", "opcion": "Abonos a contratos castigados" },
+			{ "id":"23762", "opcion": "Abonos a Contratos con condiciones especiales" },
+			{ "id":"23763", "opcion": "Abonos a contratos restituidos al 100%" },
+			{ "id":"23764", "opcion": "Abonos con periodos muertos" },
+			{ "id":"23765", "opcion": "Abonos COVID" },
+			{ "id":"23766", "opcion": "Abonos manuales" },
+			{ "id":"23767", "opcion": "Abonos obligaciones con Amortización negativa" },
+			{ "id":"23768", "opcion": "Abonos Obligación UVR diferente al facturado" },
+			{ "id":"23769", "opcion": "Actas" },
+			{ "id":"23770", "opcion": "Activos" },
+			{ "id":"23771", "opcion": "Anticipos" },
+			{ "id":"23772", "opcion": "Bonos" },
+			{ "id":"23773", "opcion": "Cambio Codeudor" },
+			{ "id":"23774", "opcion": "Cambio de Día de Pago" },
+			{ "id":"23775", "opcion": "Cambio de Modalidad" },
+			{ "id":"23776", "opcion": "Cambio de NIT" },
+			{ "id":"23777", "opcion": "Cambio Estado Activo" },
+			{ "id":"23778", "opcion": "Cambio Estado Obligación" },
+			{ "id":"23779", "opcion": "Cancelación" },
+			{ "id":"23780", "opcion": "Castigados" },
+			{ "id":"23781", "opcion": "Causación" },
+			{ "id":"23782", "opcion": "Cesión Contrato" },
+			{ "id":"23783", "opcion": "Cheques Devueltos" },
+			{ "id":"23784", "opcion": "Cobertura Frech" },
+			{ "id":"23785", "opcion": "Condonación Moras" },
+			{ "id":"23786", "opcion": "Consultas (Querys - Información)" },
+			{ "id":"23787", "opcion": "Contabilidad Aplicativos" },
+			{ "id":"23788", "opcion": "Corte de Ley" },
+			{ "id":"23789", "opcion": "Constructor - Otros" },
+			{ "id":"23790", "opcion": "Depreciación" },
+			{ "id":"23791", "opcion": "Desembolsos" },
+			{ "id":"23792", "opcion": "Débito Automático" },
+			{ "id":"23793", "opcion": "Débito Constructor" },
+			{ "id":"23794", "opcion": "Estado de Cuenta" },
+			{ "id":"23795", "opcion": "Facturación" },
+			{ "id":"23796", "opcion": "Facturación Proveedores" },
+			{ "id":"23797", "opcion": "Formato VIS Vivienda" },
+			{ "id":"23798", "opcion": "Garantías" },
+			{ "id":"23799", "opcion": "Incrementos VPN" },
+			{ "id":"23800", "opcion": "Master y Adendos" },
+			{ "id":"23801", "opcion": "Multiregistro" },
+			{ "id":"23802", "opcion": "Novedad 150" },
+			{ "id":"23803", "opcion": "Novedad COVID" },
+			{ "id":"23804", "opcion": "Novedades" },
+			{ "id":"23805", "opcion": "Novedades Codeudores" },
+			{ "id":"23806", "opcion": "Novedades Unificación de desembolsos" },
+			{ "id":"23807", "opcion": "Novedades Valoración UVR" },
+			{ "id":"23808", "opcion": "Oferta de Compra" },
+			{ "id":"23809", "opcion": "Orden de Giro" },
+			{ "id":"23810", "opcion": "Otros" },
+			{ "id":"23811", "opcion": "Pagos ACH" },
+			{ "id":"23812", "opcion": "Parametrización de Tablas" },
+			{ "id":"23813", "opcion": "Prorrogas" },
+			{ "id":"23814", "opcion": "Recaudos" },
+			{ "id":"23815", "opcion": "Refinanciación" },
+			{ "id":"23816", "opcion": "Restitución de Activos" },
+			{ "id":"23817", "opcion": "Reversión Abonos" },
+			{ "id":"23818", "opcion": "Reversión Novedad COVID" },
+			{ "id":"23819", "opcion": "Reversión UVR" },
+			{ "id":"23820", "opcion": "Seguros" },
+			{ "id":"23821", "opcion": "Siniestro" },
+			{ "id":"23822", "opcion": "Variación de Tasa" },
+			{ "id":"24271", "opcion": "Constructor - Abonos" },
+			{ "id":"24272", "opcion": "Constructor - Ampliación de plazo" },
+			{ "id":"24273", "opcion": "Constructor - Contabilidad" },
+			{ "id":"24274", "opcion": "Constructor - Desembolsos" },
+			{ "id":"24275", "opcion": "Constructor - Desunificación" },
+			{ "id":"24276", "opcion": "Constructor - Facturación" },
+			{ "id":"24277", "opcion": "Constructor - Reprecio" },
+			{ "id":"24278", "opcion": "Constructor - Reversión de abonos" },
+			{ "id":"26100", "opcion": "Constructor - Garantías" },
+			{ "id":"26101", "opcion": "Constructor - Unificación" },
+			{ "id":"36992", "opcion": "Constructor - prorroga" },
+			{ "id":"36993", "opcion": "Constructor - cambio de tasa" },
+			{ "id":"36994", "opcion": "Constructor - reversión desembolso" },
+			{ "id":"36995", "opcion": "Constructor - traslado de intereses" },
+			{ "id":"36996", "opcion": "Constructor - condonación de mora" },
+			{ "id":"36997", "opcion": "Constructor - condonación de intereses corrientes" },
+			{ "id":"38517", "opcion": "Gestión - Error no originado en leasing" },
+			{ "id":"38518", "opcion": "Gestión - Incidente duplicado" },
+			{ "id":"38519", "opcion": "Gestión - Mal escalado" },
+			{ "id":"38520", "opcion": "Gestión - Sin soportes" },
+			{ "id":"48977", "opcion": "Reversión de terminados" },
+			{ "id":"70833", "opcion": "Reintegros" },
+			{ "id":"70834", "opcion": "Días feriados" },
+			{ "id":"70835", "opcion": "Cambio de oficina" },
+			{ "id":"70836", "opcion": "Avalúos" },
+			{ "id":"70837", "opcion": "Periodo muerto" },
+			{ "id":"71101", "opcion": "Constructor – reversión de cancelación" },
+			{ "id":"71102", "opcion": "Constructor – abonos con mora" },
+			{ "id":"71103", "opcion": "Constructor – asociar documentos" },
+			{ "id":"71608", "opcion": "Retiro de activos" },
+			{ "id":"72474", "opcion": "Gestión - Reglas de negocio" },
+			{ "id":"74792", "opcion": "Constructor - cancelación" },
+			{ "id":"78039", "opcion": "Constitución de obligaciones" },
+			{ "id":"80506", "opcion": "Constructor - condiciones especiales" }
+		]
+	},
+	{
+		"campo":"customfield_24134", "opciones": [
+			{ "id":"23823", "opcion": "Desconocimiento de Usuario" },
+			{ "id":"23824", "opcion": "Funcionalidad" },
+			{ "id":"23825", "opcion": "Falla de Software (RCA)" },
+			{ "id":"23827", "opcion": "Gestión" },
+			{ "id":"24332", "opcion": "Otros proyectos" }
+		]
+	},
+	{
+		"campo":"customfield_24135", "opciones": [
+			{ "id":"23831", "opcion": "Si" },
+			{ "id":"23832", "opcion": "No" }
+		]
+	},
+	{
+		"campo":"customfield_24136", "opciones": [
+			{ "id":"23833", "opcion": "Leasing" },
+			{ "id":"23834", "opcion": "Bonos" },
+			{ "id":"23835", "opcion": "Cartera Pasiva" },
+			{ "id":"23836", "opcion": "Génesis" },
+			{ "id":"23837", "opcion": "Tramas Planas" },
+			{ "id":"23838", "opcion": "Web Service" }
+		]
+	},
+	{
+		"campo":"customfield_24137", "opciones": [
+			{ "id":"23839", "opcion": "Si" },
+			{ "id":"23840", "opcion": "No" }
+		]
+	},
+	{
+		"campo":"customfield_24138", "opciones": [
+			{ "id":"23841", "opcion": "Leasing AS400" }
+		]
+	},
+	{
+		"campo":"customfield_24139", "opciones": [
+			{ "id":"24245", "opcion": "Arquitectura" },
+			{ "id":"24246", "opcion": "Asignado" },
+			{ "id":"24247", "opcion": "Categorizado" },
+			{ "id":"24248", "opcion": "Certificado" },
+			{ "id":"24249", "opcion": "Certificado célula" },
+			{ "id":"24250", "opcion": "Certificado usuario" },
+			{ "id":"24251", "opcion": "Completa" },
+			{ "id":"24252", "opcion": "Desarrollo" },
+			{ "id":"24253", "opcion": "En Atención" },
+			{ "id":"24254", "opcion": "En Estabilización" },
+			{ "id":"24255", "opcion": "En planeación" },
+			{ "id":"24256", "opcion": "En Producción" },
+			{ "id":"24257", "opcion": "En Pruebas de Usuario" },
+			{ "id":"24258", "opcion": "En pruebas unitarias" },
+			{ "id":"24259", "opcion": "Estimación" },
+			{ "id":"24260", "opcion": "Evidencia Pendiente" },
+			{ "id":"24261", "opcion": "Finalizado" },
+			{ "id":"24262", "opcion": "Impedimento" },
+			{ "id":"24263", "opcion": "Otros Pendientes" },
+			{ "id":"24264", "opcion": "Parcial" },
+			{ "id":"24265", "opcion": "Pendiente de Cliente" },
+			{ "id":"24266", "opcion": "Pospuesto" },
+			{ "id":"24267", "opcion": "Relevamiento" },
+			{ "id":"24268", "opcion": "Trabajo en Curso" },
+			{ "id":"24269", "opcion": "Vendedor / Abastecedor Pendiente" },
+			{ "id":"24270", "opcion": "Viabilidad" }
+		]
+	}
+]

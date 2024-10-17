@@ -1,0 +1,73 @@
+﻿[
+	{ 
+		"campo":"customfield_24132", "opciones": [
+			{ "id":"23713", "opcion": "S" },
+			{ "id":"23714", "opcion": "XS" },
+			{ "id":"23715", "opcion": "M" },
+			{ "id":"23716", "opcion": "L" },
+			{ "id":"23717", "opcion": "XL" },
+			{ "id":"23718", "opcion": "XXL" }
+		]
+	},
+	{ 
+		"campo":"customfield_24133", "opciones": [
+			{ "id":"23719", "opcion": "Leasing" },
+			{ "id":"23720", "opcion": "Bonos" },
+			{ "id":"23721", "opcion": "Cartera Pasiva" },
+			{ "id":"23722", "opcion": "Génesis" },
+			{ "id":"23723", "opcion": "Tramas Planas" },
+			{ "id":"23724", "opcion": "Web Service" }
+		]
+	},
+	{ 
+		"campo":"customfield_24134", "opciones": [
+			{ "id":"23725", "opcion": "" },
+			{ "id":"23726", "opcion": "Asignado" },
+			{ "id":"23727", "opcion": "Categorizado" },
+			{ "id":"23728", "opcion": "Certificado" },
+			{ "id":"23729", "opcion": "Certificado célula" },
+			{ "id":"23730", "opcion": "Certificado usuario" },
+			{ "id":"23731", "opcion": "Completa" },
+			{ "id":"23732", "opcion": "Desarrollo" },
+			{ "id":"23733", "opcion": "En Atención" },
+			{ "id":"23734", "opcion": "En Estabilización" },
+			{ "id":"23735", "opcion": "En planeación" },
+			{ "id":"23736", "opcion": "En Producción" },
+			{ "id":"23737", "opcion": "En Pruebas de Usuario" },
+			{ "id":"23738", "opcion": "En pruebas unitarias" },
+			{ "id":"23739", "opcion": "Estimación" },
+			{ "id":"23740", "opcion": "Evidencia Pendiente" },
+			{ "id":"23741", "opcion": "Finalizado" },
+			{ "id":"23742", "opcion": "Impedimento" },
+			{ "id":"23743", "opcion": "Otros Pendientes" },
+			{ "id":"23744", "opcion": "Parcial" },
+			{ "id":"23745", "opcion": "Pendiente de Cliente" },
+			{ "id":"23746", "opcion": "Pospuesto" },
+			{ "id":"23747", "opcion": "Relevamiento" },
+			{ "id":"23748", "opcion": "Trabajo en Curso" },
+			{ "id":"23749", "opcion": "Vendedor / Abastecedor Pendiente" },
+			{ "id":"23750", "opcion": "Viabilidad" }
+		]
+	},
+	{ 
+		"campo":"customfield_24135", "opciones": [
+			{ "id":"23751", "opcion": "PM" },
+			{ "id":"23752", "opcion": "Proyecto" },
+			{ "id":"23753", "opcion": "Causa-Raiz" }
+		]
+	},
+	{ 
+		"campo":"customfield_24136", "opciones": [
+			{ "id":"23754", "opcion": "Asignación directa" },
+			{ "id":"23755", "opcion": "Causar Raíz" },
+			{ "id":"23756", "opcion": "Constructor" },
+			{ "id":"23757", "opcion": "Funcionalidad" }
+		]
+	},
+	{
+		"campo":"customfield_10701","opciones": [
+			{ "id":"12748","opcion":"Causa-raiz"},
+			{ "id":"12747","opcion":"Desborde"}
+		]
+	}
+]
