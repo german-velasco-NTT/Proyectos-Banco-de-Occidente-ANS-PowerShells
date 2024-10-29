@@ -608,9 +608,10 @@ function setPeriodo {
     $fechaBase = [DateTime]::ParseExact($periodoDate.fecha, "yyyy-MM-dd", $null);
     $PeriodoIni = ($fechaBase).ToString("yyyy-MM-dd");
     $PeriodoFin = (Get-Date).AddHours(7).ToString("yyyy-MM-dd HH:mm");
-    #$PeriodoFin = ($fechaBase).AddDays(7).ToString("yyyy-MM-dd HH:mm");
+    #$PeriodoFin = ($fechaBase).AddDays(10).ToString("yyyy-MM-dd HH:mm");
     $PeriodoFin = $PeriodoFin;
     $result = " AND created > '2024-01-01' AND (updated > '$($PeriodoIni)' AND updated <= '$($PeriodoFin)')";
+    writeLog "Periodo: $($result)";
     return $result;
 }
 

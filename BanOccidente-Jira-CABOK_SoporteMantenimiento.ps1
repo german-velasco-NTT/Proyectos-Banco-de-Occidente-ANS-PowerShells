@@ -74,7 +74,7 @@ Write-Host " Carga datos homologacion.                                         "
 #endregion
 #region * Datos pruebas
 $keyTest = "";
-#$keyTest = "AND key = CABOK-17251"; $jqlPeriodo = "";
+#$keyTest = "AND key = CABOK-17294"; $jqlPeriodo = "";
 #endregion
 #region * Datos consulta Jira
 Write-Host " Define JQL.                                                       ";
@@ -197,7 +197,7 @@ foreach ($issue in $issues) {
         #endregion
         
         #region * Determina esfuerzo NTT
-        $effortNTT = 0;
+        $effortNTT = 0; 
         #$fechaPrimerCambio = $issueFecCreacionJR;
         #if ($issueFecEscaladoNTT -ne "" -and $issueFecEscaladoNTT -lt $issueFecCreacionJR) { 
         #    $fechaPrimerCambio = $issueFecEscaladoNTT;
