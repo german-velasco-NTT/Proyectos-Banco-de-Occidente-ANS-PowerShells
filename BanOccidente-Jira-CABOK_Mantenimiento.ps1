@@ -56,7 +56,9 @@ $animItem = setAnimation -animItem $animItem;
 #region * Periodo
 Write-Host " Determina periodo.                                                ";
 $periodoFile = $psPath + 'BanOccidente-Periodo-Mantenimiento.json';
-$jqlPeriodo = setPeriodo -periodoFile $periodoFile;
+$diasPeriodo = 0;
+$jqlPeriodo = setPeriodo -periodoFile $periodoFile -dias $diasPeriodo;
+
 $animItem = setAnimation -animItem $animItem;
 #endregion
 #region * Datos Homologacion
@@ -66,14 +68,15 @@ Write-Host " Carga datos homologacion.                                         "
 #endregion
 #region * Datos pruebas
 $keyTest = "";
-#$keyTest = "AND key = CABOK-12482"; $jqlPeriodo = "";
+#$keyTest = "AND key = CABOK-14101"; $jqlPeriodo = "";
 #endregion
 #region * Datos consulta Jira
 Write-Host " Define JQL.                                                       ";
-$jqlQuery = "project = CABOK AND issuetype in (Corrective) $($jqlPeriodo) $($keyTest) &maxResults=1000&startAt=0";
+$jqlQuery = "project = CABOK $($jqlPeriodo) $($keyTest)";
+#$jqlQuery = "project = CABOK AND issuetype in (Corrective) $($jqlPeriodo) $($keyTest) &maxResults=1000&startAt=0";
 
-$selectFields = 'id,key,summary,created,assignee,priority,status,resolution,aggregateprogress,labels,components,subtasks,customfield_24132,customfield_24133,customfield_24134,customfield_24135,
-    customfield_10701,customfield_24136,customfield_23215,customfield_23216,customfield_23213,customfield_21900';
+$selectFields = 'id,key,summary,created,assignee,priority,status,resolution,aggregateprogress,labels,components,subtasks,customfield_24132,customfield_24133,
+    customfield_24134,customfield_24135,customfield_10701,customfield_24136,customfield_23215,customfield_23216,customfield_23213,customfield_21900';
 #* customfield_24132: Combo-1 - Talla
 #* customfield_24133: Combo-2 - 
 #* customfield_24134: Combo-3 - 
@@ -91,9 +94,11 @@ $fileName = 'BanOccidente-Mantenimiento';
 $fileResult = $workPath + $fileName + '.csv';
 $fileResult2 = $workPath + $fileName + 'Worklog.csv';
 $newLine = "`r`n";
-$registros = "Entidad#Proyecto#Codigo#Periodo#Servicio#Tipo Servicio#Id Requerimiento#Descripcion#Label#Componente#Epica#Prioridad#FechaInicial#FechaCierre#FechaInicioEsperada#FechaInicioReal#"+
-    "FechaCierreEsperada#FechaCierreReal#EsfuerzoS1#EsfuerzoS2#EsfuerzoS3#EsfuerzoS5#EsfuerzoS5_1#incidenciasQA#FyFDS#Bloqueado#Dias Habiles#Dias Vencimiento#Estado#Asignado#Talla#Modulo#Etapa#Tipo#Tipificacion$($newLine)";
-$registrosWorkLog = "Id Requerimiento#WorklogId#Mes#Servicio#TimeSpend$($newLine)";
+$registros = "Entidad#Proyecto#Codigo#Periodo#Servicio#Tipo Servicio#Id Requerimiento#Descripcion#Label#Componente#Epica#Prioridad#"+
+    "FechaInicial#FechaCierre#FechaInicioEsperada#FechaInicioReal#FechaCierreEsperada#FechaCierreReal#FechaQA#EsfuerzoS0#EsfuerzoS1#"+
+    "EsfuerzoS2#EsfuerzoS3#EsfuerzoS4#EsfuerzoS5#EsfuerzoS5_1#incidenciasQA#FyFDS#Bloqueado#Dias Habiles#Dias Vencimiento#Estado#"+
+    "Asignado#Talla#Modulo#Etapa#Tipo#Tipificacion#LeadTime#TimeToMarket#QaToClose$($newLine)";
+$registrosWorkLog = "Id Requerimiento#WorklogId#Mes#Servicio#TimeSpend#Autor#Descripcion#Comentario$($newLine)";
 $issues = $null;
 $animItem = setAnimation -animItem $animItem;
 Write-Host " Carga variables.                                                  ";
@@ -146,140 +151,179 @@ foreach ($issue in $issues) {
 
         writeLog "Key: $($issueIdJira) Estado $($issueEstado)";
 
-        if($issueEstado -ne "Open") {
-            $issuePrioridad = $issue.fields.priority.name;
-            $issueDescripcion = $issue.fields.summary -replace "`t", "";
-            $issueDescripcion = $issueDescripcion -replace "#", "";
-            $issueDescripcion = $issueDescripcion -replace "`r", "";
-            $issueFecCreacionJR  = setValidDate -fecha ('' + $issue.fields.created);
-            $fechaInicioEsperada = setValidDate -fecha ('' + $issue.fields.customfield_23215);
-            $fechaInicioReal     = setValidDate -fecha ('' + $issue.fields.customfield_23216);
-            $fechaCierreEsperada = setValidDate -fecha ('' + $issue.fields.customfield_23213);
-            $fechaCierreReal     = setValidDate -fecha ('' + $issue.fields.customfield_21900);
-            $issueLabels         = $issue.fields.labels;
-            $issueComponente     = $issue.fields.components.name;  
-            $issueAssignee       = $issue.fields.assignee.displayName;
-            if($null -eq $issueAssignee){
-                $issueAssignee       = $issue.fields.reporter.displayName;
-            }
-            $issueTalla          = getOptionValue -datos $jsonOpciones -campo "customfield_24132" -id $issue.fields.customfield_24132;
-            $issueModulo         = getOptionValue -datos $jsonOpciones -campo "customfield_24133" -id $issue.fields.customfield_24133;
-            $issueEtapa          = getOptionValue -datos $jsonOpciones -campo "customfield_24134" -id $issue.fields.customfield_24134;
-            $issueTipo           = getOptionValue -datos $jsonOpciones -campo "customfield_24135" -id $issue.fields.customfield_24135;
-            $issueTipificacion   = getOptionValue -datos $jsonOpciones -campo "customfield_24136" -id $issue.fields.customfield_24136;
-            $issueEpica          = $issue.fields.customfield_10701
-            $issueSubtasks       = $issue.fields.subtasks;
+        
+        $issuePrioridad = $issue.fields.priority.name;        
+        $issueDescripcion = $issue.fields.summary;
+        $issueDescripcion = $issueDescripcion -replace "`t", "";
+        $issueDescripcion = $issueDescripcion -replace "#", "";
+        $issueDescripcion = $issueDescripcion -replace "`r", "";
+        $issueDescripcion = $issueDescripcion -replace "`n", "";
+        $issueFecCreacionJR  = setValidDate -fecha ('' + $issue.fields.created);
+        $fechaInicioEsperada = setValidDate -fecha ('' + $issue.fields.customfield_23215);
+        $fechaInicioReal     = setValidDate -fecha ('' + $issue.fields.customfield_23216);
+        $fechaCierreEsperada = setValidDate -fecha ('' + $issue.fields.customfield_23213);
+        $fechaCierreReal     = setValidDate -fecha ('' + $issue.fields.customfield_21900);
+        $issueLabels         = $issue.fields.labels;
+        $issueComponente     = $issue.fields.components.name;  
+        $issueAssignee       = $issue.fields.assignee.displayName;
+        if($null -eq $issueAssignee){
+            $issueAssignee       = $issue.fields.reporter.displayName;
+        }
+        $issueTalla          = getOptionValue -datos $jsonOpciones -campo "customfield_24132" -id $issue.fields.customfield_24132;
+        $issueModulo         = getOptionValue -datos $jsonOpciones -campo "customfield_24133" -id $issue.fields.customfield_24133;
+        $issueEtapa          = getOptionValue -datos $jsonOpciones -campo "customfield_24134" -id $issue.fields.customfield_24134;
+        $issueTipo           = getOptionValue -datos $jsonOpciones -campo "customfield_24135" -id $issue.fields.customfield_24135;
+        $issueTipificacion   = getOptionValue -datos $jsonOpciones -campo "customfield_24136" -id $issue.fields.customfield_24136;
+        $issueEpica          = $issue.fields.customfield_10701
+        $issueSubtasks       = $issue.fields.subtasks;
 
-            $incidenciasQA = 0;
-            $servicioSubTask = "";
-            $listaWorkLogs = '[';
-            $coma = "";
-            if ($issueSubtasks.length -gt 0) {
-                for ($k=0; $k -lt $issueSubtasks.length; $k=$k+1) {
-                    $subTaskId = $issueSubtasks[$k].key;
-                    $subTaskResponse = makJiraIssue $subTaskId;
+        $listaWorkLogs = procesarSubTasksMantenimiento -issueSubtasks $issueSubtasks;
+                
+        if ($false -eq $issuesFileRead) {
+            #region * Get Log Cambios:
+            $issueQuery = $issueIdJira + '?expand=changelog';
+            $issueResponse = makJiraIssue $issueQuery;
+            $issueChLogHist = $issueResponse.changelog.histories;                
+            #endregion
 
-                    if($subTaskResponse.fields.issuetype.name -eq "Sub-Functional Analysis"){
-                        if(!!$issueComponente -and $issueComponente.Contains("Operaci")){
-                            $servicioSubTask = "S5_1";
-                        } else {
-                            $servicioSubTask = "S1";
-                        }
-                    } elseif($subTaskResponse.fields.issuetype.name -eq "Sub-Technical Design"){
-                        $servicioSubTask = "S2";
-                    } elseif($subTaskResponse.fields.issuetype.name -eq "Sub-Construction"){
-                        $servicioSubTask = "S3";
-                    } elseif($subTaskResponse.fields.issuetype.name -eq "Sub-Acceptance Tests"){
-                        $servicioSubTask = "S5";
-                    } elseif($subTaskResponse.fields.issuetype.name -eq "Sub-Pair Review"){
-                        $servicioSubTask = "S5_1";                    
-                    } elseif ($subTaskResponse.fields.issuetype.name -eq "Sub-Support" -or $subTaskResponse.fields.issuetype.name -eq "Sub-Defect"){
-                        $incidenciasQA = $incidenciasQA + 1;
-                        $servicioSubTask = "";
-                    }
+            #region * Determina esfuerzo NTT
+        
+            $fechaPrimerCambio = $issueFecCreacionJR;
 
-                    $issueQuery = $subTaskId + '/worklog';
-                    $workLogResponse = makJiraIssue $issueQuery;
-                    $subTaskWorkLog = $workLogResponse.worklogs;
-
-                    if($subTaskWorkLog.length -gt 0 -and $servicioSubTask -ne "") {
-                        #writeLog "Work logs: $($subTaskWorkLog.length)";
-                        for ($i=0; $i -lt $subTaskWorkLog.length; $i=$i+1) {
-                            $workLogItem = $subTaskWorkLog[$i];
-                            $mesWorklog = $workLogItem.created.Substring(5,2) + '/1/' + $workLogItem.created.Substring(0,4);
-                            $listaWorkLogs += $coma + '{"idJira":"'+$issueIdJira+'","WorklogId":'+$workLogItem.id+',"Mes":"'+$mesWorklog+'","Servicio":"'+$servicioSubTask+
-                            '","TimeSpend":'+$workLogItem.timeSpentSeconds/60/60+'}';
-                            $coma = ',';
-                        }
-                    } 
-                }                
-            } 
-
-            $listaWorkLogs += ']';
-            
-            if ($false -eq $issuesFileRead) {
-                #region * Get Log Cambios:
-                $issueQuery = $issueIdJira + '?expand=changelog';
-                $issueResponse = makJiraIssue $issueQuery;
-                $issueChLogHist = $issueResponse.changelog.histories;                
-                #endregion
-
-                #region * Determina esfuerzo NTT
-            
-                $fechaPrimerCambio = $issueFecCreacionJR;
-
-                $resultEsfuerzo = makCalEsfuerzoHorasServicios -chLogHist $issueChLogHist -fecBase $fechaPrimerCambio -componente $issueComponente;
-                #writeLog "Esfuerzo NTT: $($effortNTT)";
-                #endregion
-            }
-
-            #region * Reporte: Carga registro
-            $fecPeriodo = $resultEsfuerzo.fechaPrimerCambio;
-            $Periodo = $fecPeriodo.Substring(5,2) + "/1/" + $fecPeriodo.Substring(0,4);            
-
-            if ($issueLabels.length -gt 0) {
-                $issueLabel = $issueLabels[0];
-            }
-
-            $diasVencimiento = 3;
-            $hoy = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss");
-            if($null -ne $fechaCierreEsperada -and "" -ne $fechaCierreEsperada){
-                if($fechaCierreEsperada -gt $hoy){
-                    writeLog "Cierre mayor que hoy";
-                    $dias = contarDias -indiceCambio 0 -fechaInicio $hoy -fechaFin $fechaCierreEsperada;
-                    $diasVencimiento = $dias.diasHabiles;
-                } else {                 
-                    writeLog "Cierre menor que hoy";   
-                    $dias = contarDias -indiceCambio 0 -fechaInicio $fechaCierreEsperada -fechaFin $hoy;
-                    $diasVencimiento = -1 * $dias.diasHabiles;
-                }
-                #writeLog "Fecha cierre esperada: $($fechaCierreEsperada) Dias a vencimiento: $($diasVencimiento)";
-            }                     
-            
-            if($issueEstado -eq "Closed" -or $issueEstado -eq "Delivered"){
-                $diasVencimiento = 3;
-            }
-
-            $registro = "$($Entidad)#$($Proyecto)#$($Codigo)#$($Periodo)#$($Servicio)#$($TipoServicio)#"+
-            "$($issueIdJira)#$($issueDescripcion)#$($issueLabel)#$($issueComponente)#$($issueEpica)#$($issuePrioridad)#"+
-            "$($resultEsfuerzo.fechaPrimerCambio)#$($resultEsfuerzo.fechaUltimoCambio)#$($fechaInicioEsperada)#"+
-            "$($fechaInicioReal)#$($fechaCierreEsperada)#$($fechaCierreReal)#$($resultEsfuerzo.esfuerzoS1)#"+
-            "$($resultEsfuerzo.esfuerzoS2)#$($resultEsfuerzo.esfuerzoS3)#$($resultEsfuerzo.esfuerzoS5)#$($resultEsfuerzo.esfuerzoS5_1)#$($incidenciasQA)#$($diasFDS)#"+
-            "$($diasBloqueo)#$($diasHabiles)#$($diasVencimiento)#$($issueEstado)#$($issueAssignee)#$($issueTalla)#$($issueModulo)#"+
-            "$($issueEtapa)#$($issueTipo)#$($issueTipificacion)$($newLine)";
-            $registros = $registros + $registro;
-
-            $worklogItems = $listaWorkLogs | ConvertFrom-Json;
-
-            #writeLog "Work logs: $($worklogItems.length)";
-            for ($m=0; $m -lt $worklogItems.length; $m=$m+1) {
-                $workLogItem = $worklogItems[$m];
-                $registroWorkLog = "$($issueIdJira)#$($workLogItem.WorklogId)#$($workLogItem.Mes)#$($workLogItem.Servicio)#$($workLogItem.TimeSpend)$($newLine)";
-
-                $registrosWorkLog = $registrosWorkLog + $registroWorkLog;
-            }
+            $resultEsfuerzo = makCalEsfuerzoHorasMantenimientoServicios -chLogHist $issueChLogHist -fecBase $fechaPrimerCambio -componente $issueComponente;
+            #writeLog "Esfuerzo NTT: $($effortNTT)";
             #endregion
         }
+
+        #region * Reporte: Carga registro
+        $fecPeriodo = $resultEsfuerzo.fechaPrimerCambio;
+        $Periodo = $fecPeriodo.Substring(5,2) + "/1/" + $fecPeriodo.Substring(0,4);            
+
+        if ($issueLabels.length -gt 0) {
+            $issueLabel = $issueLabels[0];
+        }
+
+        $diasVencimiento = 3;
+        $hoy = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss");
+        if($null -ne $fechaCierreEsperada -and "" -ne $fechaCierreEsperada){
+            if($fechaCierreEsperada -gt $hoy){
+                writeLog "Cierre mayor que hoy";
+                $dias = contarDias -indiceCambio 0 -fechaInicio $hoy -fechaFin $fechaCierreEsperada;
+                $diasVencimiento = $dias.diasHabiles;
+            } else {                 
+                writeLog "Cierre menor que hoy";   
+                $dias = contarDias -indiceCambio 0 -fechaInicio $fechaCierreEsperada -fechaFin $hoy;
+                $diasVencimiento = -1 * $dias.diasHabiles;
+            }
+            #writeLog "Fecha cierre esperada: $($fechaCierreEsperada) Dias a vencimiento: $($diasVencimiento)";
+        }                     
+        
+        if($issueEstado -eq "Closed" -or $issueEstado -eq "Delivered"){
+            $diasVencimiento = 3;
+        }
+
+        $indiceCambio = 0;
+        $qaToClose = 0;
+
+        if("" -eq $fechaInicioReal){
+            $fechaInicioReal = $issueFecCreacionJR
+        }
+
+        #se calcula el lead time y el time to market
+        if("" -ne $fechaCierreReal -and $fechaInicioReal -lt $fechaCierreReal) {    
+            if ($fechaInicioReal.Substring(0,10) -eq $fechaCierreReal.Substring(0,10)) {
+                $indiceCambio = 1;
+            } else {
+                $indiceCambio = 0;
+            }             
+            $timeToMarket = contarDias -indiceCambio $indiceCambio -fechaInicio $fechaInicioReal -fechaFin $fechaCierreReal;
+            $timeToMarket = $timeToMarket.diasHabiles;
+        }
+        elseif($issueEstado -eq "Closed" -or $issueEstado -eq "Delivered"){            
+            if ($fechaInicioReal.Substring(0,10) -eq $resultEsfuerzo.fechaCierre.Substring(0,10)) {
+                $indiceCambio = 1;
+            } else {
+                $indiceCambio = 0;
+            }  
+            $timeToMarket = contarDias -indiceCambio $indiceCambio -fechaInicio $fechaInicioReal -fechaFin $resultEsfuerzo.fechaCierre;
+            $timeToMarket = $timeToMarket.diasHabiles;
+            $fechaCierreReal = $resultEsfuerzo.fechaCierre;
+        } else {                
+            $timeToMarket = 0;
+        }
+
+        $fechaQA = "";
+
+        if("" -ne $resultEsfuerzo.fechaQA){      
+            if ($fechaInicioReal.Substring(0,10) -eq $resultEsfuerzo.fechaQA.Substring(0,10)) {
+                $indiceCambio = 1;
+            } else {
+                $indiceCambio = 0;
+            }            
+            $leadTime = contarDias -indiceCambio $indiceCambio -fechaInicio $fechaInicioReal -fechaFin $resultEsfuerzo.fechaQA;
+            $leadTime = $leadTime.diasHabiles;
+            $fechaQA = $resultEsfuerzo.fechaQA;
+        } elseif($issueEstado -eq "Closed" -or $issueEstado -eq "Delivered"){  
+            $leadTime = $timeToMarket;  
+            $fechaQA = $fechaCierreReal;
+        }
+        else { 
+            $leadTime = 0;
+        }
+
+        #writeLog "fechaQA: $($fechaQA)"
+        #writeLog "fechaCierre: $($fechaCierreReal)"
+        
+        if("" -ne $fechaQA){
+            if($timeToMarket -ne 0){
+                if($fechaQA -eq $fechaCierreReal){
+                    $qaToClose = 0;
+                } else {
+                    if ($fechaQA.Substring(0,10) -eq $fechaCierreReal.Substring(0,10)) {
+                        $indiceCambio = 1;
+                    } else {
+                        $indiceCambio = 0;
+                    }    
+                    $qaToClose = contarDias -indiceCambio $indiceCambio -fechaInicio $fechaQA -fechaFin $fechaCierreReal;                    
+                    $qaToClose = $qaToClose.diasHabiles;
+                }
+            } else {
+                if($fechaQA -eq $fechaCierreReal){
+                    $qaToClose = 0;
+                } else {
+                    $qaToClose = contarDias -indiceCambio $indiceCambio -fechaInicio $fechaQA -fechaFin $hoy;                    
+                    $qaToClose = $qaToClose.diasHabiles;
+                }
+            }  
+        }
+
+        #writeLog "fecha inicio: $($issueFecCreacionJR)"            
+        #writeLog "leadTime: $($leadTime)"
+        #writeLog "timeToMarket: $($timeToMarket)"
+        #writeLog "qaToClose: $($qaToClose)"
+                    
+        $registro = "$($Entidad)#$($Proyecto)#$($Codigo)#$($Periodo)#$($Servicio)#$($TipoServicio)#"+
+        "$($issueIdJira)#$($issueDescripcion)#$($issueLabel)#$($issueComponente)#$($issueEpica)#$($issuePrioridad)#"+
+        "$($resultEsfuerzo.fechaPrimerCambio)#$($resultEsfuerzo.fechaUltimoCambio)#$($fechaInicioEsperada)#"+
+        "$($fechaInicioReal)#$($fechaCierreEsperada)#$($fechaCierreReal)#$($fechaQA)#$($resultEsfuerzo.esfuerzoS1)#"+
+        "$($resultEsfuerzo.esfuerzoS2)#$($resultEsfuerzo.esfuerzoS3)#$($resultEsfuerzo.esfuerzoS4)#$($resultEsfuerzo.esfuerzoS5)#"+
+        "$($resultEsfuerzo.esfuerzoS5_1)#$($incidenciasQA)#$($diasFDS)#$($diasBloqueo)#$($diasHabiles)#$($diasVencimiento)#"+
+        "$($issueEstado)#$($issueAssignee)#$($issueTalla)#$($issueModulo)#$($issueEtapa)#$($issueTipo)#$($issueTipificacion)#"+
+        "$($leadTime)#$($timeToMarket)#$($qaToClose)$($newLine)";
+        $registros = $registros + $registro;
+
+        $worklogItems = $listaWorkLogs | ConvertFrom-Json;
+
+        writeLog "Work logs: $($worklogItems.length)";
+        for ($m=0; $m -lt $worklogItems.length; $m=$m+1) {
+            $workLogItem = $worklogItems[$m];
+            $registroWorkLog = "$($issueIdJira)#$($workLogItem.WorklogId)#$($workLogItem.Mes)#$($workLogItem.Servicio)#" + 
+            "$($workLogItem.TimeSpend)#$($workLogItem.Autor)#$($workLogItem.Descripcion)#$($workLogItem.Comentario)$($newLine)";
+
+            $registrosWorkLog = $registrosWorkLog + $registroWorkLog;
+        }
+        #endregion
+        
         $animItem = setAnimation -animItem $animItem;
     }
     catch {
@@ -404,6 +448,11 @@ Write-Host " Cerro sabana global.                                              "
 #region * Actualiza Periodo
 Write-Host "Actualizo periodo.                                                 ";
 $periodoNew = '{ "fecha": "' + (Get-date).ToString("yyyy-MM-dd") + '" }';
+if ($diasPeriodo -gt 0) {
+    $fechaFin = getFinalDate -periodoFile $periodoFile -dias $diasPeriodo;
+    $periodoNew = '{ "fecha": "' + $fechaFin.Substring(0,10) + '" }';
+}
+
 Set-Content -Path $periodoFile -Value $periodoNew;
 $animItem = setAnimation -animItem $animItem;
 #endregion

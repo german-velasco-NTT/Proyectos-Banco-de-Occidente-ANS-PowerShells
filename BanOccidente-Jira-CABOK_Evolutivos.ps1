@@ -58,7 +58,7 @@ $hoy = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss");
 #region * Periodo
 Write-Host " Determina periodo.                                                ";
 $periodoFile = $psPath + 'BanOccidente-Periodo-Evolutivos.json';
-$jqlPeriodo = setPeriodo -periodoFile $periodoFile;
+$jqlPeriodo = setPeriodo -periodoFile $periodoFile -dias 0;
 $animItem = setAnimation -animItem $animItem;
 #endregion
 #region * Datos Hologacion

@@ -56,7 +56,7 @@ $animItem = setAnimation -animItem $animItem;
 #region * Periodo
 Write-Host " Determina Periodo                                                 ";
 $periodoFile = $psPath + 'BanOccidente-Periodo-Calidad.json';
-$jqlPeriodo = setPeriodo -periodoFile $periodoFile;
+$jqlPeriodo = setPeriodo -periodoFile $periodoFile -dias 0;
 $animItem = setAnimation -animItem $animItem;
 #endregion
 #region * Datos Homologacion

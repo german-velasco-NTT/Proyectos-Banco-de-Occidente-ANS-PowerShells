@@ -65,7 +65,7 @@ function makJiraQuery {
     )
    
     $endpoint = $jiraUrl + '/search?jql='+ $query +'&fields='+ $fields +'&startAt='+ ($i-1) +'&maxResults=50';    
-    #Write-Host $endpoint;
+    Write-Host $endpoint;
     $response = Invoke-RestMethod $endpoint -Method 'GET' -Headers $headers;
     return $response;
 }
@@ -254,6 +254,8 @@ function getEasterSunday {
     # $datePascua = [DateTime]::ParseExact($date, $formatoFecha, $null)
     $date = '2023-04-09 00:00:00';
     switch ($year) {
+        '2026' { $date = '2026-04-05 00:00:00'; }
+        '2025' { $date = '2025-04-20 00:00:00'; }
         '2024' { $date = '2024-03-31 00:00:00'; }
         '2022' { $date = '2022-04-17 00:00:00'; }
         '2021' { $date = '2021-04-04 00:00:00'; }
@@ -600,71 +602,512 @@ function getOptionValue{
     }
     return $result;
 }
-function setPeriodo {
+
+function getFinalDate {
     param(
-        [Parameter (Mandatory = $true)] $periodoFile
+        [Parameter (Mandatory = $true)] $periodoFile,
+        [Parameter (Mandatory = $true)] $dias
     )
     $periodoDate = Get-Content -Raw -Path $periodoFile | ConvertFrom-Json;
     $fechaBase = [DateTime]::ParseExact($periodoDate.fecha, "yyyy-MM-dd", $null);
-    $PeriodoIni = ($fechaBase).ToString("yyyy-MM-dd");
-    $PeriodoFin = (Get-Date).AddHours(7).ToString("yyyy-MM-dd HH:mm");
-    #$PeriodoFin = ($fechaBase).AddDays(10).ToString("yyyy-MM-dd HH:mm");
-    $PeriodoFin = $PeriodoFin;
+    $PeriodoFin = (Get-Date).AddHours(7).ToString("yyyy-MM-dd HH:mm");    
+    if($dias -gt 0) {
+        $PeriodoFin = ($fechaBase).AddDays($dias).ToString("yyyy-MM-dd HH:mm");
+    }
+    
+    return $PeriodoFin;
+}
+
+function setPeriodo {
+    param(
+        [Parameter (Mandatory = $true)] $periodoFile,
+        [Parameter (Mandatory = $true)] $dias
+    )
+    $periodoDate = Get-Content -Raw -Path $periodoFile | ConvertFrom-Json;
+    $fechaBase = [DateTime]::ParseExact($periodoDate.fecha, "yyyy-MM-dd", $null);
+    $PeriodoIni = ($fechaBase).ToString("yyyy-MM-dd");    
+    $PeriodoFin = getFinalDate -periodoFile $periodoFile -dias $dias;
     $result = " AND created > '2024-01-01' AND (updated > '$($PeriodoIni)' AND updated <= '$($PeriodoFin)')";
     writeLog "Periodo: $($result)";
     return $result;
 }
 
-function calcularIncrementos {
+function filtrarIssuesPeriodo {
+    param(
+        [Parameter (Mandatory = $true)] $periodoFile,
+        [Parameter (Mandatory = $true)] $issues,
+        [Parameter (Mandatory = $true)] $dias
+    )
+    $periodoDate = Get-Content -Raw -Path $periodoFile | ConvertFrom-Json;
+    $fechaBase = [DateTime]::ParseExact($periodoDate.fecha, "yyyy-MM-dd", $null);
+    $PeriodoIni = ($fechaBase).ToString("yyyy-MM-dd");
+    $PeriodoFin = getFinalDate -periodoFile $periodoFile -dias $dias;
+    $result = @()
+
+    if ($issues.length -gt 0) {
+        for ($k = 0; $k -lt $issues.length; $k++) {
+            $issueDate = setValidDate -fecha ('' + $issues[$k].updated);
+            if ($issueDate -ge $PeriodoIni -and $issueDate -le $PeriodoFin) {
+                $result += $issues[$k]
+            }
+        }
+    }
+
+    #writeLog "Periodo: $($result)";
+    return $result;
+}
+
+function procesarSubTasksSoporte {
+    param(
+        [Parameter (Mandatory = $true)] $issueSubtasks
+    )
+
+    $servicioSubTask = "";
+    $listaWorkLogs = '[';
+    $coma = "";
+
+    if ($issueSubtasks.length -gt 0) {           
+        for ($k=0; $k -lt $issueSubtasks.length; $k=$k+1) {                
+            $subTaskId = $issueSubtasks[$k].key;            
+            $subTaskResponse = $issueSubtasks[$k];
+            writeLog "Tipo subissue: $($subTaskResponse.fields.issuetype.name)";
+            if($subTaskResponse.fields.issuetype.name -eq "Sub-Requirements"){
+                #Diagnostico
+                $servicioSubTask = "S1";
+                $subTaskName = "Diagnostico";
+            } elseif($subTaskResponse.fields.issuetype.name -eq "Sub-Documentation"){
+                #Pendiente de Cliente
+                $servicioSubTask = "S2";
+                $subTaskName = "Pendiente de Cliente";
+            } elseif($subTaskResponse.fields.issuetype.name -eq "Sub-Construction"){
+                #En Corrección
+                $servicioSubTask = "S3";
+                $subTaskName = "En Correccion";
+            } elseif($subTaskResponse.fields.issuetype.name -eq "Sub-Deployment"){
+                #Pendiente de Cambio
+                $servicioSubTask = "S4";       
+                $subTaskName = "Pendiente de Cambio";             
+            } 
+
+            $issueQuery = $subTaskId + '/worklog';
+            $workLogResponse = makJiraIssue $issueQuery;
+            $subTaskWorkLog = $workLogResponse.worklogs;
+
+            if($subTaskWorkLog.length -gt 0 -and $servicioSubTask -ne "") {
+                #writeLog "Work logs: $($subTaskWorkLog.length)";
+                for ($i=0; $i -lt $subTaskWorkLog.length; $i=$i+1) {
+                    $workLogItem = $subTaskWorkLog[$i];
+                    if($workLogItem.comment.Length -gt 40){
+                        $workLogComment = $workLogItem.comment.Substring(0,40);
+                    } else {
+                        $workLogComment = $workLogItem.comment;
+                    }
+                    $workLogComment = $workLogComment -replace "`t", "";
+                    $workLogComment = $workLogComment -replace "#", "";
+                    $workLogComment = $workLogComment -replace "`r", "";
+                    $workLogComment = $workLogComment -replace "`n", "";
+                    $workLogComment = $workLogComment -replace '"', '';
+                    $mesWorklog = $workLogItem.started.Substring(5,2) + '/1/' + $workLogItem.started.Substring(0,4);
+                    $listaWorkLogs += $coma + '{"idJira":"'+$issueIdJira+'","WorklogId":'+$workLogItem.id+',"Mes":"'+$mesWorklog+'","Servicio":"'+$servicioSubTask+
+                    '","TimeSpend":'+ $workLogItem.timeSpentSeconds/60/60+',"Autor":"'+ $workLogItem.author.displayName+ '","Descripcion":"'+ $subTaskName + 
+                    '","Comentario":"' + $workLogComment + '"}';
+                    $coma = ',';
+                }
+            } 
+        }                
+    } 
+
+    $listaWorkLogs += ']';
+
+    return $listaWorkLogs;
+}
+
+function procesarSubTasksMantenimiento {
+    param(
+        [Parameter (Mandatory = $true)] $issueSubtasks
+    )
+
+    $servicioSubTask = "";
+    $listaWorkLogs = '[';
+    $coma = "";
+
+    if ($issueSubtasks.length -gt 0) {           
+        for ($k=0; $k -lt $issueSubtasks.length; $k=$k+1) {                
+            $subTaskId = $issueSubtasks[$k].key;
+            
+            $subTaskResponse = $issueSubtasks[$k];
+            writeLog "Tipo subissue: $($subTaskResponse.fields.issuetype.name)";
+            if($subTaskResponse.fields.issuetype.name -eq "Sub-Functional Analysis"){
+                #Análisis
+                $servicioSubTask = "S1";
+                $subTaskName = "Análisis";
+            } elseif($subTaskResponse.fields.issuetype.name -eq "Sub-Technical Design"){
+                #Diseño
+                $servicioSubTask = "S2";
+                $subTaskName = "Diseño";
+            } elseif($subTaskResponse.fields.issuetype.name -eq "Sub-Construction"){
+                #Desarrollo
+                $servicioSubTask = "S3";
+                $subTaskName = "Desarrollo";
+            } elseif($subTaskResponse.fields.issuetype.name -eq "Sub-Generic Subtask"){
+                #Uso de IA
+                $servicioSubTask = "S4";    
+                $subTaskName = "Uso de IA";                
+            } elseif($subTaskResponse.fields.issuetype.name -eq "Sub-Acceptance Tests"){
+                #Pruebas
+                $servicioSubTask = "S5";
+                $subTaskName = "Soporte QA";
+            } elseif($subTaskResponse.fields.issuetype.name -eq "Sub-Global Management" -or 
+                        $subTaskResponse.fields.issuetype.name -eq "Sub-Presential" -or 
+                        $subTaskResponse.fields.issuetype.name -eq "Sub-Management"){
+                #Gestión
+                $servicioSubTask = "S0";    
+                if($issueSubtasks[$k].fields.summary.Length -gt 60){
+                    $subTaskName = $issueSubtasks[$k].fields.summary.Substring(0,60);
+                } else {
+                    $subTaskName = $issueSubtasks[$k].fields.summary;
+                }
+                $subTaskName = $subTaskName -replace "`t", "";
+                $subTaskName = $subTaskName -replace "#", "";
+                $subTaskName = $subTaskName -replace "`r", "";
+                $subTaskName = $subTaskName -replace "`n", "";
+                $subTaskName = $subTaskName -replace '"', '';
+            }
+
+            $issueQuery = $subTaskId + '/worklog';
+            $workLogResponse = makJiraIssue $issueQuery;
+            $subTaskWorkLog = $workLogResponse.worklogs;
+
+            if($subTaskWorkLog.length -gt 0 -and $servicioSubTask -ne "") {
+                if($servicioSubTask -eq "S0"){
+                    $subTaskWorkLog = filtrarIssuesPeriodo -periodoFile $periodoFile -issues $subTaskWorkLog -dias $diasPeriodo;
+                }
+                #writeLog "Work logs: $($subTaskWorkLog.length)";
+                for ($i=0; $i -lt $subTaskWorkLog.length; $i=$i+1) {
+                    $workLogItem = $subTaskWorkLog[$i];
+
+                    $workLogComment = $workLogItem.comment
+                    if($workLogItem.comment.Length -gt 50){
+                        $workLogComment = $workLogItem.comment.Substring(0,50);
+                    } else {
+                        $workLogComment = $workLogItem.comment;
+                    }
+                    $workLogComment = $workLogComment -replace "`t", "";
+                    $workLogComment = $workLogComment -replace "#", "";
+                    $workLogComment = $workLogComment -replace "`r", "";
+                    $workLogComment = $workLogComment -replace "`n", "";
+                    $workLogComment = $workLogComment -replace '"', '';
+                    $mesWorklog = $workLogItem.started.Substring(5,2) + '/1/' + $workLogItem.started.Substring(0,4);
+                    $listaWorkLogs += $coma + '{"idJira":"'+$issueIdJira+'","WorklogId":'+$workLogItem.id+',"Mes":"'+$mesWorklog+'","Servicio":"'+$servicioSubTask+
+                    '","TimeSpend":'+ $workLogItem.timeSpentSeconds/60/60+',"Autor":"'+ $workLogItem.author.displayName+ '","Descripcion":"'+ $subTaskName + 
+                    '","Comentario":"' + $workLogComment + '"}';
+                    $coma = ',';
+                }
+            } 
+        }                
+    } 
+
+    $listaWorkLogs += ']';
+
+    return $listaWorkLogs;
+}
+
+#Se calculan a que tipo de esfuerzo se relaciona cada estado
+function calcularIncrementosSoporte {
     param(
         [string]$estadoAnterior,
         [string]$estado
     )
 
+    #S1=Escalado; S2=Diagnostico; S3=Correccion; S4=Pendiente cliente; S5=Pendiente cambio
     switch ($estadoAnterior) {
         "Closed" {
-            return @{"diasHabiles"=0; "diasBloqueo"=0; "esBloqueo"=$true}
+            return @{"diasHabiles"=0; "diasBloqueo"=0; "esBloqueo"=$true; S1=$false; S2=$false; S3=$false; S4=$false; S5=$false}
         }
         "Delivered" {
-            return @{"diasHabiles"=0; "diasBloqueo"=0; "esBloqueo"=$true}
+            return @{"diasHabiles"=0; "diasBloqueo"=0; "esBloqueo"=$true; S1=$false; S2=$false; S3=$false; S4=$false; S5=$false}
         }
         "Open" {
             switch ($estado) {                
-                default { return @{"diasHabiles"=1; "diasBloqueo"=0; "esBloqueo"=$false} }
+                default { return @{"diasHabiles"=1; "diasBloqueo"=0; "esBloqueo"=$false; S1=$true; S2=$false; S3=$false; S4=$false; S5=$false} }
             }
         }
-        "In Progress" {
+        "Under Study" {
             switch ($estado) {                
-                default { return @{"diasHabiles"=1; "diasBloqueo"=0; "esBloqueo"=$false} }
-            }
-        }
-        "Blocked" {
-            switch ($estado) {               
-                default { return @{"diasHabiles"=0; "diasBloqueo"=1; "esBloqueo"=$true} }
+                default { return @{"diasHabiles"=1; "diasBloqueo"=0; "esBloqueo"=$false; S1=$true; S2=$false; S3=$false; S4=$false; S5=$false} }
             }
         }
         "Free status 1" {
             switch ($estado) {
-                default { return @{"diasHabiles"=0; "diasBloqueo"=1; "esBloqueo"=$true} }
+                default { return @{"diasHabiles"=0; "diasBloqueo"=1; "esBloqueo"=$false; S1=$false; S2=$true; S3=$false; S4=$false; S5=$false} }
             }
         }
         "Free status 2" {
             switch ($estado) {
-                default { return @{"diasHabiles"=0; "diasBloqueo"=1; "esBloqueo"=$true} }
+                default { return @{"diasHabiles"=0; "diasBloqueo"=1; "esBloqueo"=$true; S1=$false; S2=$false; S3=$false; S4=$true; S5=$false} }
             }
         }
         "Free status 3" {
             switch ($estado) {
-                default { return @{"diasHabiles"=1; "diasBloqueo"=0; "esBloqueo"=$false} }
+                default { return @{"diasHabiles"=1; "diasBloqueo"=0; "esBloqueo"=$true; S1=$false; S2=$false; S3=$false; S4=$false; S5=$true} }
+            }
+        }
+        "Free status 4" {
+            switch ($estado) {
+                default { return @{"diasHabiles"=1; "diasBloqueo"=0; "esBloqueo"=$false; S1=$false; S2=$false; S3=$true; S4=$false; S5=$false} }
             }
         }
         default {
-            return @{"diasHabiles"=0; "diasBloqueo"=0; "esBloqueo"=$false}
+            return @{"diasHabiles"=0; "diasBloqueo"=0; "esBloqueo"=$true; S1=$false; S2=$false; S3=$false; S4=$false; S5=$false}
         }
     }
 }
 
-function makCalEsfuerzoHoras {
+function calcularIncrementosMantenimiento {
+    param(
+        [string]$estadoAnterior,
+        [string]$estado,
+        [string]$componente
+    )
+
+    #S1=Analisis; S2=Diseño; S3=Desarrollo; S4=Estimacion; S5=Soporte
+    switch ($estadoAnterior) {
+        "Closed" {
+            return @{"diasHabiles"=0; "diasBloqueo"=0; "esBloqueo"=$true; S1=$false; S2=$false; S3=$false; S4=$false; S5=$false; S5_1=$false};
+        }
+        "Delivered" {
+            return @{"diasHabiles"=0; "diasBloqueo"=0; "esBloqueo"=$true; S1=$false; S2=$false; S3=$false; S4=$false; S5=$false; S5_1=$false};
+        }
+        "Open" {
+            return @{"diasHabiles"=1; "diasBloqueo"=0; "esBloqueo"=$false; S1=$true; S2=$false; S3=$false; S4=$false; S5=$false; S5_1=$false};
+        }
+        "Under Study" {            
+            if(!!$componente -and $componente.Contains("Operac")){
+                return @{"diasHabiles"=1; "diasBloqueo"=0; "esBloqueo"=$false; S1=$false; S2=$false; S3=$false; S4=$false; S5=$false; S5_1=$true};
+            } else {
+                return @{"diasHabiles"=1; "diasBloqueo"=0; "esBloqueo"=$false; S1=$true; S2=$false; S3=$false; S4=$false; S5=$false; S5_1=$false};
+            }
+        }
+        "In Progress" {
+            switch ($estado) {                
+                default { return @{"diasHabiles"=1; "diasBloqueo"=0; "esBloqueo"=$false; S1=$true; S2=$false; S3=$false; S4=$false; S5=$false; S5_1=$false} }
+            }
+        }
+        "Blocked" {
+            switch ($estado) {               
+                default { return @{"diasHabiles"=0; "diasBloqueo"=1; "esBloqueo"=$true; S1=$false; S2=$false; S3=$false; S4=$false; S5=$false; S5_1=$false} }
+            }
+        }
+        "Free status 1" {
+            switch ($estado) {
+                default { return @{"diasHabiles"=0; "diasBloqueo"=1; "esBloqueo"=$false; S1=$false; S2=$true; S3=$false; S4=$false; S5=$false; S5_1=$false} }
+            }
+        }
+        "Free status 2" {
+            switch ($estado) {
+                default { return @{"diasHabiles"=0; "diasBloqueo"=1; "esBloqueo"=$true; S1=$false; S2=$false; S3=$false; S4=$false; S5=$false; S5_1=$false} }
+            }
+        }
+        "Free status 3" {
+            switch ($estado) {
+                default { return @{"diasHabiles"=1; "diasBloqueo"=0; "esBloqueo"=$false; S1=$false; S2=$false; S3=$false; S4=$false; S5=$true; S5_1=$false} }
+            }
+        }
+        "Free status 4" {
+            switch ($estado) {
+                default { return @{"diasHabiles"=1; "diasBloqueo"=0; "esBloqueo"=$false; S1=$false; S2=$false; S3=$true; S4=$false; S5=$true; S5_1=$false} }
+            }
+        }
+        "Free status 5" {
+            switch ($estado) {
+                default { return @{"diasHabiles"=1; "diasBloqueo"=0; "esBloqueo"=$false; S1=$false; S2=$false; S3=$false; S4=$true; S5=$false; S5_1=$false} }
+            }
+        }
+        default {
+            return @{"diasHabiles"=0; "diasBloqueo"=0; "esBloqueo"=$false; S1=$false; S2=$false; S3=$false; S4=$false; S5=$false; S5_1=$false}
+        }
+    }
+}
+
+function makCalEsfuerzoHorasMantenimientoServicios {
+    param($chLogHist, $fecBase, $componente);
+    #region * Arma array transiciones
+    $fechaPrimerCambio = $fecBase;
+    $fechaUltimoCambio = $fecBase;
+    $fechaCierre = "";
+    $fechaQA = "";
+    $listaCambios = '[';
+    $cambio = "";
+    $coma = "";
+    #writeLog "Log histories: $($chLogHist.Count)"
+    if ($chLogHist.length -gt 0) {
+        for ($k=0; $k -lt $chLogHist.length; $k=$k+1) {
+            $fechaCambioEstado = setValidDate -fecha ('' + $chLogHist[$k].created);
+            #writeLog "Fecha cambio estado: $($fechaCambioEstado)";
+            $issuesChLngItems = $chLogHist[$k].items;
+            for ($n=0; $n -lt $issuesChLngItems.length; $n=$n+1) {
+                if ($issuesChLngItems[$n].field -eq 'status') {
+                    $cambio = $coma + '{"fechaInicio":"'+ $fechaUltimoCambio +'","fechaFin":"'+ $fechaCambioEstado +'","estadoAnterior":"'+ $issuesChLngItems[$n].fromString +'","estado":"'+ $issuesChLngItems[$n].toString +'"}';
+                    #writeLog "Lista Cambios: $($cambio)";
+                    $listaCambios += $cambio;
+                    $coma = ',';
+                    $fechaUltimoCambio = $fechaCambioEstado;
+                }
+                $animItem = setAnimation -animItem $animItem;
+            }
+            $animItem = setAnimation -animItem $animItem;
+        }    
+    } else {
+        $cambio = $coma + '{"fechaInicio":"'+ $fechaPrimerCambio +'","fechaFin":"'+ $hoy +'","estadoAnterior":"'+ $issueEstado +'","estado":"'+ $issueEstado +'"}';
+        $listaCambios += $cambio;
+        $animItem = setAnimation -animItem $animItem;
+    }
+    $listaCambios += ']';
+    #writeLog "Lista Cambios: $($listaCambios)";
+    $cambiosJson = $listaCambios | ConvertFrom-Json;
+    #endregion
+    #region *Calculo dias: Jornada 5x8 (40 horas)
+    
+    $diasFDS = 0;
+    $indiceCambio = 0;
+    $intraDia = 1;
+    $effortS1 = 0;
+    $effortS2 = 0;
+    $effortS3 = 0;
+    $effortS4 = 0;
+    $effortS5 = 0;
+    $effortS5_1 = 0;
+    
+    for ($m=0; $m -lt $cambiosJson.length; $m=$m+1) {
+        $cambio = $cambiosJson[$m];
+
+        if(($cambio.estado -eq "Closed" -or $cambio.estado -eq "Delivered") -and "" -eq $fechaCierre){
+            $fechaCierre = $cambio.fechaFin;
+        }
+
+        if(($cambio.estado -eq "Free status 3" -or $cambio.estado -eq "Free status 4") -and "" -eq $fechaQA){
+            $fechaQA = $cambio.fechaFin;
+        }
+        
+        $fechaUltimoCambio = $cambio.fechaFin;
+        
+        #* Contar Días
+        $arrNumDias = contarDias -indiceCambio $indiceCambio -fechaInicio $cambio.fechaInicio -fechaFin $cambio.fechaFin;
+        
+        $diasFDS += $arrNumDias.diasNoHabiles;
+
+        # Obtener incrementos
+        $incremento = calcularIncrementosMantenimiento $cambio.estadoAnterior $cambio.estado        
+        
+        #* Estandariza fechas
+        $dateIni = [DateTime]::ParseExact($cambio.fechaInicio, $formatoFecha, $null);
+        $dateEnd = $dateIni;
+        if ($cambio.fechaFin -ne "") {
+            $dateEnd = [DateTime]::ParseExact($cambio.fechaFin, $formatoFecha, $null);
+        }                
+        #* Valida intra día
+        $intraDia = $false;
+        $sameHour = $false;
+        if ($dateIni.ToString("yyyy-MM-dd") -eq $dateEnd.ToString("yyyy-MM-dd")) {
+            $intraDia = $true;
+            if ($dateIni.ToString("HH") -eq $dateEnd.ToString("HH")) {
+                $sameHour = $true;
+            }
+        }
+        #* Calcula esfuerzo (horas)
+        if (!$incremento.esBloqueo) {
+            if ($sameHour -eq $true) {
+                $effort += 0;
+            } else {
+                #* Horas jornada
+                $jornadaHoras = $jornadaFin - $jornadaIni - $jornadaAlmuerzo;
+                #* Horario
+                $horaStart = [Int]$dateIni.toString("HH");
+                $horaEnded = [Int]$dateEnd.toString("HH");
+                if ($intraDia) {
+                    #* Esfuerzo intra-dia
+                    if($incremento.S1) {
+                        $effortS1 += $horaEnded - $horaStart;
+                    } elseif ($incremento.S2) {
+                        $effortS2 += $horaEnded - $horaStart;
+                    } elseif ($incremento.S3) {
+                        $effortS3 += $horaEnded - $horaStart;
+                    } elseif ($incremento.S4) {
+                        $effortS4 += $horaEnded - $horaStart;
+                    } elseif ($incremento.S5) {
+                        $effortS5 += $horaEnded - $horaStart;
+                    } elseif ($incremento.S5_1) {
+                        $effortS5_1 += $horaEnded - $horaStart;
+                    }
+                } else {
+                    #* Reconfirma inicio
+                    if ($horaStart -lt $jornadaIni) {
+                        $fecha = $dateIni.toString("yyyy-MM-dd") + " 0$($jornadaIni):00:00";
+                        $dateIni = [DateTime]::ParseExact($fecha, $formatoFecha, $null);
+                    } elseif($horaStart -ge $jornadaFin) {
+                        $fecha = $dateIni.AddDays(1).toString("yyyy-MM-dd") + " 0$($jornadaIni):00:00";
+                        $dateIni = [DateTime]::ParseExact($fecha, $formatoFecha, $null);
+                    }
+                    #* Reconfirma final
+                    if ($horaEnded -gt $jornadaFin) {
+                        $fecha = $dateEnd.toString("yyyy-MM-dd") + " $($jornadaFin):00:00";
+                        $dateEnd = [DateTime]::ParseExact($fecha, $formatoFecha, $null);
+                    } elseif ($horaEnded -lt $jornadaIni) {
+                        $fecha = $dateEnd.AddDays(-1).toString("yyyy-MM-dd") + " $($jornadaFin):00:00";
+                        $dateEnd = [DateTime]::ParseExact($fecha, $formatoFecha, $null);
+                    }
+                    #* Contar días
+                    $arrNumDias = contarDias -indiceCambio $indiceCambio -fechaInicio ($dateIni.toString($formatoFecha)) -fechaFin ($dateEnd.toString($formatoFecha));
+                    $effortDays = [Int]$arrNumDias.diasHabiles;
+                    if ($effortDays -ge 2) {                        
+                        $effortDays = ($effortDays - 2) * $jornadaHoras;
+                    } else {
+                        $effortDays = 0;
+                    }
+                    #* Horario
+                    $fecha = $dateIni.toString("yyyy-MM-dd") + " $($jornadaFin):00:00";
+                    if ($jornadaFin -eq "24") {
+                        $fecha = $dateIni.AddDays(1).toString("yyyy-MM-dd") + " 00:00:00";
+                    }
+                    $horasIni = (([DateTime]::ParseExact($fecha, $formatoFecha, $null)) - $dateIni).Hours;
+                    if ($horasIni -gt $jornadaHoras) { $horasIni = $jornadaHoras; }
+
+                    $fecha = $dateEnd.toString("yyyy-MM-dd") + " 0$($jornadaIni):00:00";
+                    if ($jornadaFin -eq "24") {
+                        $fecha = $dateEnd.toString("yyyy-MM-dd") + " 00:00:00";
+                    }                    
+                    $horasFin = ($dateEnd - ([DateTime]::ParseExact($fecha, $formatoFecha, $null))).Hours;
+                    if ($horasFin -gt $jornadaHoras) { $horasFin = $jornadaHoras; }
+
+                    if($incremento.S1) {
+                        $effortS1 += $effortDays + $horasIni + $horasFin;
+                    } elseif ($incremento.S2) {
+                        $effortS2 += $effortDays + $horasIni + $horasFin;
+                    } elseif ($incremento.S3) {
+                        $effortS3 += $effortDays + $horasIni + $horasFin;
+                    } elseif ($incremento.S4) {
+                        $effortS4 += $effortDays + $horasIni + $horasFin;
+                    } elseif ($incremento.S5) {
+                        $effortS5 += $effortDays + $horasIni + $horasFin;
+                    } elseif ($incremento.S5_1) {
+                        $effortS5_1 += $effortDays + $horasIni + $horasFin;
+                    }
+                }
+            }
+        }
+        $animItem = setAnimation -animItem $animItem;
+    }
+    #endregion
+
+    $result = '{"fechaPrimerCambio":"'+ $fechaPrimerCambio +'","fechaUltimoCambio":"'+ $fechaUltimoCambio +'","esfuerzoS1":' + $effortS1 +',"esfuerzoS2":' + $effortS2 +
+        ',"esfuerzoS3":' + $effortS3 + ',"esfuerzoS4":' + $effortS4 +',"esfuerzoS5":' + $effortS5 + ',"esfuerzoS5_1":' + $effortS5_1 + ', "fechaCierre":"' + $fechaCierre + 
+        '", "fechaQA":"' + $fechaQA +'"}';
+    
+    $result = $result | ConvertFrom-Json;
+    return $result;
+}
+
+function makCalEsfuerzoHorasSoporteServicios {
     param($chLogHist, $fecBase);
     #region * Arma array transiciones
     $fechaPrimerCambio = $fecBase;
@@ -673,6 +1116,8 @@ function makCalEsfuerzoHoras {
     $listaCambios = '[';
     $cambio = "";
     $coma = "";
+    $fechaCierre = "";
+
     if ($chLogHist.length -gt 0) {
         for ($k=0; $k -lt $chLogHist.length; $k=$k+1) {
             $fechaCambioEstado = setValidDate -fecha ('' + $chLogHist[$k].created);
@@ -705,16 +1150,24 @@ function makCalEsfuerzoHoras {
     $cambiosJson = $listaCambios | ConvertFrom-Json;
     #endregion
     #region *Calculo dias: Jornada 5x8 (40 horas)
-    $diasHabiles = 0;
     $diasFDS = 0;
     $diasBloqueo = 0;
-    $diasCerrado = 0;
     $indiceCambio = 0;
     $intraDia = 1;
     $effort = 0;
+    $effortS1 = 0;
+    $effortS2 = 0;
+    $effortS3 = 0;
+    $effortS4 = 0;
+    $effortS5 = 0;
     for ($m=0; $m -lt $cambiosJson.length; $m=$m+1) {
+        $cambio = $cambiosJson[$m];
+
         if($cambio.fechaInicio -ne ""){
-            $cambio = $cambiosJson[$m];
+            if(($cambio.estado -eq "Closed" -or $cambio.estado -eq "Delivered") -and "" -eq $fechaCierre){
+                $fechaCierre = $cambio.fechaFin;
+            }
+            
             $fechaUltimoCambio = $cambio.fechaFin;
             #* Control segun Fecha Entrega Real
             if ($issueFecEntrReal -ne "" -and $cambio.fechaFin -gt $issueFecEntrReal) {
@@ -724,10 +1177,9 @@ function makCalEsfuerzoHoras {
             $arrNumDias = contarDias -indiceCambio $indiceCambio -fechaInicio $cambio.fechaInicio -fechaFin $cambio.fechaFin;
             
             $diasFDS += $arrNumDias.diasNoHabiles;
-            $esBloqueo = $false;        
 
             # Obtener incrementos
-            $incremento = calcularIncrementos $cambio.estadoAnterior $cambio.estado
+            $incremento = calcularIncrementosSoporte $cambio.estadoAnterior $cambio.estado
 
             #* Estandariza fechas
             $dateIni = [DateTime]::ParseExact($cambio.fechaInicio, $formatoFecha, $null);
@@ -744,230 +1196,7 @@ function makCalEsfuerzoHoras {
                     $sameHour = $true;
                 }
             }
-            #* Calcula esfuerzo (horas)
-            if (!$incremento.esBloqueo) {
-                if ($sameHour -eq $true) {
-                    $effort += 0;
-                } else {
-                    #* Horas jornada
-                    $jornadaHoras = $jornadaFin - $jornadaIni - $jornadaAlmuerzo;
-                    #* Horario
-                    $horaStart = [Int]$dateIni.toString("HH");
-                    $horaEnded = [Int]$dateEnd.toString("HH");
-                    if ($intraDia) {
-                        #* Esfuerzo intra-dia
-                        $effort += $horaEnded - $horaStart;
-                    } else {
-                        #* Reconfirma inicio
-                        if ($horaStart -lt $jornadaIni) {
-                            $fecha = $dateIni.toString("yyyy-MM-dd") + " 0$($jornadaIni):00:00";
-                            $dateIni = [DateTime]::ParseExact($fecha, $formatoFecha, $null);
-                        } elseif($horaStart -ge $jornadaFin) {
-                            $fecha = $dateIni.AddDays(1).toString("yyyy-MM-dd") + " 0$($jornadaIni):00:00";
-                            $dateIni = [DateTime]::ParseExact($fecha, $formatoFecha, $null);
-                        }
-                        #* Reconfirma final
-                        if ($horaEnded -gt $jornadaFin) {
-                            $fecha = $dateEnd.toString("yyyy-MM-dd") + " $($jornadaFin):00:00";
-                            $dateEnd = [DateTime]::ParseExact($fecha, $formatoFecha, $null);
-                        } elseif ($horaEnded -lt $jornadaIni) {
-                            $fecha = $dateEnd.AddDays(-1).toString("yyyy-MM-dd") + " $($jornadaFin):00:00";
-                            $dateEnd = [DateTime]::ParseExact($fecha, $formatoFecha, $null);
-                        }
-                        #* Contar días
-                        $arrNumDias = contarDias -indiceCambio $indiceCambio -fechaInicio ($dateIni.toString($formatoFecha)) -fechaFin ($dateEnd.toString($formatoFecha));
-                        $effortDays = $arrNumDias.diasHabiles;
-                        if ($effortDays -ge 2) {
-                            $effortDays = ($effortDays - 1) * $jornadaHoras;
-                        } else {
-                            $effortDays = 0;
-                        }
-                        #* Horario
-                        $fecha = $dateIni.toString("yyyy-MM-dd") + " $($jornadaFin):00:00";
-                        if ($jornadaFin -eq "24") {
-                            $fecha = $dateIni.AddDays(1).toString("yyyy-MM-dd") + " 00:00:00";
-                        }
-                        $horasIni = (([DateTime]::ParseExact($fecha, $formatoFecha, $null)) - $dateIni).Hours;
-                        if ($horasIni -gt $jornadaHoras) { $horasIni = $jornadaHoras; }
-
-                        $fecha = $dateEnd.toString("yyyy-MM-dd") + " 0$($jornadaIni):00:00";
-                        if ($jornadaFin -eq "24") {
-                            $fecha = $dateEnd.toString("yyyy-MM-dd") + " 00:00:00";
-                        }                    
-                        $horasFin = ($dateEnd - ([DateTime]::ParseExact($fecha, $formatoFecha, $null))).Hours;
-                        if ($horasFin -gt $jornadaHoras) { $horasFin = $jornadaHoras; }
-
-                        $effort += $effortDays + $horasIni + $horasFin;
-                    }                
-                }
-            }
-            $animItem = setAnimation -animItem $animItem;
-        }
-    }
-    #endregion
-    return $effort;
-}
-
-function makCalEsfuerzoHorasServicios {
-    param($chLogHist, $fecBase, $componente);
-    #region * Arma array transiciones
-    $fechaPrimerCambio = $fecBase;
-    $fechaUltimoCambio = $fecBase;
-    $listaCambios = '[';
-    $cambio = "";
-    $coma = "";
-    #writeLog "Log histories: $($chLogHist.Count)"
-    if ($chLogHist.length -gt 0) {
-        for ($k=0; $k -lt $chLogHist.length; $k=$k+1) {
-            $fechaCambioEstado = setValidDate -fecha ('' + $chLogHist[$k].created);
-            #writeLog "Fecha cambio estado: $($fechaCambioEstado)";
-            $issuesChLngItems = $chLogHist[$k].items;
-            for ($n=0; $n -lt $issuesChLngItems.length; $n=$n+1) {
-                if ($issuesChLngItems[$n].field -eq 'status') {
-                    $cambio = $coma + '{"fechaInicio":"'+ $fechaUltimoCambio +'","fechaFin":"'+ $fechaCambioEstado +'","estadoAnterior":"'+ $issuesChLngItems[$n].fromString +'","estado":"'+ $issuesChLngItems[$n].toString +'"}';
-                    #writeLog "Lista Cambios: $($cambio)";
-                    $listaCambios += $cambio;
-                    $coma = ',';
-                    $fechaUltimoCambio = $fechaCambioEstado;
-                }
-                $animItem = setAnimation -animItem $animItem;
-            }
-            $animItem = setAnimation -animItem $animItem;
-        }    
-    } else {
-        $cambio = $coma + '{"fechaInicio":"'+ $fechaPrimerCambio +'","fechaFin":"'+ $hoy +'","estadoAnterior":"'+ $issueEstado +'","estado":"'+ $issueEstado +'"}';
-        $listaCambios += $cambio;
-        $animItem = setAnimation -animItem $animItem;
-    }
-    $listaCambios += ']';
-    #writeLog "Lista Cambios: $($listaCambios)";
-    $cambiosJson = $listaCambios | ConvertFrom-Json;
-    #endregion
-    #region *Calculo dias: Jornada 5x8 (40 horas)
-    $diasHabiles = 0;
-    $diasFDS = 0;
-    $diasBloqueo = 0;
-    $diasCerrado = 0;
-    $indiceCambio = 0;
-    $intraDia = 1;
-    $effortS1 = 0;
-    $effortS2 = 0;
-    $effortS3 = 0;
-    $effortS5 = 0;
-    $effortS5_1 = 0;
-    
-    for ($m=0; $m -lt $cambiosJson.length; $m=$m+1) {
-        $esS1 = $false;
-        $esS2 = $false;
-        $esS3 = $false;
-        $esS5 = $false;
-        $esS5_1 = $false;
-        $cambio = $cambiosJson[$m];
-        #$fechaUltimoCambio = $cambio.fechaFin;
-        #* Control segun Fecha Entrega Real
-        #if ($issueFecEntrReal -ne "" -and $cambio.fechaFin -gt $issueFecEntrReal) {
-        #    $cambio.fechaFin = $issueFecEntrReal;
-        #}
-        #* Contar Días
-        #writeLog "Cambio: $($cambio)";
-        $arrNumDias = contarDias -indiceCambio $indiceCambio -fechaInicio $cambio.fechaInicio -fechaFin $cambio.fechaFin;
-        $diasFDS += $arrNumDias.diasNoHabiles;
-        $esBloqueo = $false;
-
-        if($cambio.estadoAnterior -eq "Open" -and ($cambio.estado -eq "Under study" -or 
-        $cambio.estado -eq "Free status 1" -or 
-        $cambio.estado -eq "Free status 3"-or 
-        $cambio.estado -eq "Free status 4"-or 
-        $cambio.estado -eq "In progress")){
-            $fechaPrimerCambio = $cambio.fechaFin;
-            $esBloqueo = $true;
-        }
-
-        if(($cambio.estadoAnterior -eq "Closed" -or 
-        $cambio.estadoAnterior -eq "Open" -or 
-        $cambio.estadoAnterior -eq "Delivered") -and 
-        ($cambio.estado -eq "Closed" -or 
-        $cambio.estado -eq "Open" -or 
-        $cambio.estado -eq "Delivered")){
-            $diasCerrado += $arrNumDias.diasHabiles - $intraDia;
-            $esBloqueo = $true;
-        }
-
-        if($esBloqueo -eq $false -and ($cambio.estado -eq "Under study" -or 
-        $cambio.estado -eq "Free status 1" -or 
-        $cambio.estado -eq "Free status 3"-or 
-        $cambio.estado -eq "Free status 4"-or 
-        $cambio.estado -eq "In progress")){
-            if($cambio.estadoAnterior -eq "Blocked" -or 
-            $cambio.estadoAnterior -eq "Pending information" -or 
-            $cambio.estadoAnterior -eq "Free status 2") {
-                $diasBloqueo += $arrNumDias.diasHabiles - $intraDia;
-                $esBloqueo = $true;
-            } else {
-                $diasHabiles += $arrNumDias.diasHabiles - $intraDia;
-                if($cambio.estadoAnterior -eq "Under study"){
-                    if(!!$componente -and $componente.Contains("Operac")){
-                        $esS5_1 = $true;
-                    } else {
-                        $esS1 = $true;
-                    }
-                } elseif ($cambio.estadoAnterior -eq "Free status 1") {
-                    $esS2 = $true;
-                } elseif ($cambio.estadoAnterior -eq "In progress") {
-                    $esS3 = $true;
-                } elseif ($cambio.estadoAnterior -eq "Free status 3" -or 
-                $cambio.estadoAnterior -eq "Free status 4") {
-                    $esS5 = $true;
-                }
-            }
-        }
-
-        if($esBloqueo -eq $false -and ($cambio.estado -eq "Closed" -or 
-        $cambio.estado -eq "Delivered")) {
-            if($cambio.estadoAnterior -eq "Blocked" -or 
-            $cambio.estadoAnterior -eq "Pending information" -or 
-            $cambio.estadoAnterior -eq "Free status 2") {
-                $diasBloqueo += $arrNumDias.diasHabiles - $intraDia;
-                $esBloqueo = $true;
-                $fechaUltimoCambio = $cambio.fechaFin;
-            } else {
-                $diasHabiles += $arrNumDias.diasHabiles - $intraDia;
-                if($cambio.estadoAnterior -eq "Under study"){
-                    if(!!$componente -and $componente.Contains("Operac")){
-                        $esS5_1 = $true;
-                    } else {
-                        $esS1 = $true;
-                    }
-                } elseif ($cambio.estadoAnterior -eq "Free status 1") {
-                    $esS2 = $true;
-                } elseif ($cambio.estadoAnterior -eq "In progress") {
-                    $esS3 = $true;
-                } elseif ($cambio.estadoAnterior -eq "Free status 3" -or 
-                $cambio.estadoAnterior -eq "Free status 4") {
-                    $esS5 = $true;
-                }  
-                
-                $fechaUltimoCambio = $cambio.fechaFin;
-            }
-        }
-        
-        #* Estandariza fechas
-        $dateIni = [DateTime]::ParseExact($cambio.fechaInicio, $formatoFecha, $null);
-        $dateEnd = $dateIni;
-        if ($cambio.fechaFin -ne "") {
-            $dateEnd = [DateTime]::ParseExact($cambio.fechaFin, $formatoFecha, $null);
-        }                
-        #* Valida intra día
-        $intraDia = $false;
-        $sameHour = $false;
-        if ($dateIni.ToString("yyyy-MM-dd") -eq $dateEnd.ToString("yyyy-MM-dd")) {
-            $intraDia = $true;
-            if ($dateIni.ToString("HH") -eq $dateEnd.ToString("HH")) {
-                $sameHour = $true;
-            }
-        }
-        #* Calcula esfuerzo (horas)
-        if (!$esBloqueo) {
+            
             if ($sameHour -eq $true) {
                 $effort += 0;
             } else {
@@ -978,17 +1207,24 @@ function makCalEsfuerzoHorasServicios {
                 $horaEnded = [Int]$dateEnd.toString("HH");
                 if ($intraDia) {
                     #* Esfuerzo intra-dia
-                    if($esS1) {
-                        $effortS1 += $horaEnded - $horaStart;
-                    } elseif ($esS2) {
-                        $effortS2 += $horaEnded - $horaStart;
-                    } elseif ($esS3) {
-                        $effortS3 += $horaEnded - $horaStart;
-                    } elseif ($esS5) {
-                        $effortS5 += $horaEnded - $horaStart;
-                    } elseif ($esS5_1) {
-                        $effortS5_1 += $horaEnded - $horaStart;
+                    #* Calcula esfuerzo (horas)
+                    if (!$incremento.esBloqueo) {
+                        $effort += $horaEnded - $horaStart;
+                    } else {
+                        $diasBloqueo += $horaEnded - $horaStart;
                     }
+
+                    if($incremento.S1) {
+                        $effortS1 += $horaEnded - $horaStart;
+                    } elseif ($incremento.S2) {
+                        $effortS2 += $horaEnded - $horaStart;
+                    } elseif ($incremento.S3) {
+                        $effortS3 += $horaEnded - $horaStart;
+                    } elseif ($incremento.S4) {
+                        $effortS4 += $horaEnded - $horaStart;
+                    } elseif ($incremento.S5) {
+                        $effortS5 += $horaEnded - $horaStart;
+                    } 
                 } else {
                     #* Reconfirma inicio
                     if ($horaStart -lt $jornadaIni) {
@@ -1008,8 +1244,8 @@ function makCalEsfuerzoHorasServicios {
                     }
                     #* Contar días
                     $arrNumDias = contarDias -indiceCambio $indiceCambio -fechaInicio ($dateIni.toString($formatoFecha)) -fechaFin ($dateEnd.toString($formatoFecha));
-                    $effortDays = $arrNumDias.diasHabiles;
-                    if ($effortDays -ge 2) {                        
+                    $effortDays = [int]$arrNumDias.diasHabiles;
+                    if ($effortDays -ge 2) {
                         $effortDays = ($effortDays - 2) * $jornadaHoras;
                     } else {
                         $effortDays = 0;
@@ -1029,27 +1265,35 @@ function makCalEsfuerzoHorasServicios {
                     $horasFin = ($dateEnd - ([DateTime]::ParseExact($fecha, $formatoFecha, $null))).Hours;
                     if ($horasFin -gt $jornadaHoras) { $horasFin = $jornadaHoras; }
 
-                    if($esS1) {
+                    if (!$incremento.esBloqueo) {
+                        $effort += $effortDays + $horasIni + $horasFin;
+                    } else {
+                        $diasBloqueo += $effortDays + $horasIni + $horasFin;
+                    }                    
+
+                    if($incremento.S1) {
                         $effortS1 += $effortDays + $horasIni + $horasFin;
-                    } elseif ($esS2) {
-                        $effortS2 += $effortDays + $horasIni + $horasFin;
-                    } elseif ($esS3) {
-                        $effortS3 += $effortDays + $horasIni + $horasFin;
-                    } elseif ($esS5) {
-                        $effortS5 += $effortDays + $horasIni + $horasFin;
-                    } elseif ($esS5_1) {
-                        $effortS5_1 += $effortDays + $horasIni + $horasFin;
-                    }
-                }
+                    } elseif ($incremento.S2) {
+                        $effortS2 += $effortDays + $horasIni + $horasFin
+                    } elseif ($incremento.S3) {
+                        $effortS3 += $effortDays + $horasIni + $horasFin
+                    } elseif ($incremento.S4) {
+                        $effortS4 += $effortDays + $horasIni + $horasFin
+                    } elseif ($incremento.S5) {
+                        $effortS5 += $effortDays + $horasIni + $horasFin
+                    } 
+                }                
             }
+
+            $animItem = setAnimation -animItem $animItem;
         }
-        $animItem = setAnimation -animItem $animItem;
     }
     #endregion
 
-    $result = '{"fechaPrimerCambio":"'+ $fechaPrimerCambio +'","fechaUltimoCambio":"'+ $fechaUltimoCambio +'","esfuerzoS1":' + $effortS1 +',"esfuerzoS2":' + $effortS2 +
-        ',"esfuerzoS3":' + $effortS3 +',"esfuerzoS5":' + $effortS5 + ',"esfuerzoS5_1":' + $effortS5_1 + '}';
-    
+    $result = '{"fechaPrimerCambio":"'+ $fechaPrimerCambio +'","fechaUltimoCambio":"'+ $fechaUltimoCambio +'","esfuerzo":"' + $effort +'","esfuerzoS1":' + $effortS1 +
+        ',"esfuerzoS2":' + $effortS2 + ',"esfuerzoS3":' + $effortS3 +',"esfuerzoS4":' + $effortS4 +',"esfuerzoS5":' + $effortS5 + ',"bloqueo":' + $diasBloqueo + 
+        ', "fechaCierre":"' + $fechaCierre + '"}';
+    #writeLog "Result: $($result)";
     $result = $result | ConvertFrom-Json;
     return $result;
 }

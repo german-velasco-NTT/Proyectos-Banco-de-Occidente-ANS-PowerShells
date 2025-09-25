@@ -64,7 +64,7 @@ $animItem = setAnimation -animItem $animItem;
 #region * Periodo
 Write-Host " Determina periodo.                                                ";
 $periodoFile = $psPath + 'BanOccidente-Periodo-SoporteMantenimiento.json';
-$jqlPeriodo = setPeriodo -periodoFile $periodoFile;
+$jqlPeriodo = setPeriodo -periodoFile $periodoFile -dias 0;
 $animItem = setAnimation -animItem $animItem;
 #endregion
 #region * Datos Homologacion
@@ -74,14 +74,17 @@ Write-Host " Carga datos homologacion.                                         "
 #endregion
 #region * Datos pruebas
 $keyTest = "";
-#$keyTest = "AND key = CABOK-17294"; $jqlPeriodo = "";
+#$keyTest = "AND key = CABOK-27108"; $jqlPeriodo = "";
 #endregion
 #region * Datos consulta Jira
 Write-Host " Define JQL.                                                       ";
 $jqlQuery = "project = CABOK AND issuetype in (Support) $($jqlPeriodo) $($keyTest)";
 #$jqlQuery = "project = CABOK AND issuetype in (Support) AND created > '2024-01-01' updated > '2024-09-18'";
   
-$selectFields = 'id,key,summary,created,assignee,priority,status,resolution,aggregateprogress,customfield_24122,customfield_21900,customfield_24132,customfield_24133,customfield_24134,customfield_24135,customfield_24136,customfield_24137,customfield_24138,customfield_24139,customfield_24111,customfield_24121,customfield_24123';
+$selectFields = 'id,key,summary,created,assignee,priority,status,resolution,subtasks,description,aggregateprogress,customfield_24122,customfield_21900,customfield_24132,
+customfield_24133,customfield_24134,customfield_24135,customfield_24136,customfield_24137,customfield_24138,customfield_24139,customfield_24111,customfield_24121,
+customfield_24123,customfield_24112,customfield_24114
+';
 #* customfield_24122: Fecha 2 / Escalado NTT
 #* customfield_21900: Fecha entrega real
 #* customfield_24123: Fecha cierre
@@ -95,14 +98,36 @@ $selectFields = 'id,key,summary,created,assignee,priority,status,resolution,aggr
 #* customfield_24138: Combo-7 - Aplicativo
 #* customfield_24139: Combo-8 - Etapa
 #* customfield_24111: # de Incidente de Banco
-#* customfield_24121: Fecha de creación SM
+#* customfield_24112: Usuario Banco
+#* customfield_24114: Solución
 $animItem = setAnimation -animItem $animItem;
 #endregion 
 #region * Variables 
 $fileName = 'BanOccidente-SoporteMantenimiento';
 $fileResult = $workPath + $fileName + '.csv';
+$fileResult2 = $workPath + $fileName + 'Detail.csv';
 $newLine = "`r`n";
-$registros = "Entidad#Proyecto#Codigo#Periodo#Servicio#Tipo Servicio#Id Requerimiento#Descripcion#Prevista#Real#Tipo Relacion#Id Relacionado#Descripcion Relacionado#Fecha Relacionado#Criticidad#Inicial#Final#Esfuerzo#FyFDS#Bloqueado#Efectividad#Dias Habiles#Cumple ANS#Estado#Asignado#Tipo de soporte#Funcionalidad principal#Tipificacion del Cierre#Actualizacion en DB#Modulo#Indicador de Horario Extra#Aplicativo#Etapa#Escalado#Vencimiento#Fecha Creacion SM#Esfuerzo BOCC#Cumple ANS BOCC$($newLine)";
+#$registros = "Entidad#Proyecto#Codigo#Periodo#Servicio#Tipo Servicio#Id Requerimiento#Descripcion#Prevista#Real#Tipo Relacion#Id Relacionado#Descripcion Relacionado#"+
+#"Fecha Relacionado#Criticidad#Inicial#Final#Esfuerzo#FyFDS#Bloqueado#Efectividad#Dias Habiles#Cumple ANS#Estado#Asignado#Tipo de soporte#Funcionalidad principal#"+
+#"Tipificacion del Cierre#Actualizacion en DB#Modulo#Indicador de Horario Extra#Aplicativo#Etapa#Escalado#Vencimiento#Fecha Creacion SM#"+
+#"Esfuerzo BOCC#Cumple ANS BOCC$($newLine)";
+
+$registros = "Entidad#Proyecto#Codigo#Periodo#Servicio#Tipo Servicio#Id Requerimiento#Descripcion#Prevista#Real#Tipo Relacion#Id Relacionado#Descripcion Relacionado#"+
+"Fecha Relacionado#Criticidad#Inicial#Final#FechaCierre#Esfuerzo#FyFDS#Bloqueado#Efectividad#Dias Habiles#Cumple ANS#Estado#Asignado#Tipo de soporte#Funcionalidad principal#"+
+"Tipificacion del Cierre#Actualizacion en DB#Modulo#Indicador de Horario Extra#Aplicativo#Etapa#Escalado#Vencimiento#Fecha Creacion SM#EsfuerzoS1#EsfuerzoS2#EsfuerzoS3#"+
+"EsfuerzoS4#EsfuerzoS5#Esfuerzo BOCC#LeadTime#TimeToMarket#Cumple ANS BOCC$($newLine)";
+
+$registrosDetail = "Tipo de Incidencia#Clave#Resumen#Responsable#Prioridad#Resolucion#Creada#Campo Libre Combo 1#Campo Libre Combo 2#Campo Libre Combo 3#"+
+"Campo Libre Combo 4#Campo Libre Combo 5#Campo Libre Combo 6#Campo Libre Combo 7#Campo Libre Combo 8#Campo Libre Combo 9#Campo Libre Combo 10#Campo Libre Texto 1#"+
+"Campo Libre Texto 2#Descripcion#Solucion#Fecha de Cambio de Solicitud#Campo Libre Fecha 1#Campo Libre Fecha 2#Campo Libre Fecha 3#Tiempo de respuesta (horas)#"+
+"1 - Tiempo General#1 - Tiempo general de Soporte Correctivo#10-  Tiempo de Estudio - En proceso SE#11 - Tiempo de en Proceso - Entregado SE#"+
+"12- Tiempo de Entregado - Cerrado SC#2 - Tiempo Abierto - Asignado#2 - Tiempo Abierto - Asignado SC#3 - Tiempo Asignado - En estudio#3 - Tiempo Asignado - En estudio SC#"+
+"4 - Tiempo En estudio - En proceso#5 - Tiempo En proceso - A entregado#6 - Tiempo Entregado - A cerrado#7 Tiempo general Evolutivo#7- Tiempo General Soporte Evolutivo#"+
+"8- Tiempo Abierto - Asigando SE#9- Tiempo Asignado - Estudio SE#Accepted with pending comments#Acciones#Acciones de reparacion#Accion de mitigacion#Action#"+
+"Actividad pendiente#Activo automatizacion#Clave padre$($newLine)";
+
+$registrosWorkLog = "Id Requerimiento#WorklogId#Mes#Servicio#TimeSpend#Autor#Descripcion#Comentario$($newLine)";
+
 $issues = $null;
 $animItem = setAnimation -animItem $animItem;
 Write-Host " Carga variables.                                                  ";
@@ -147,6 +172,7 @@ $animItem = setAnimation -animItem $animItem;
 #endregion
 #region *Recorre ISSUES
 Write-Host "Issues: $($issues.Length)                                          ";
+
 foreach ($issue in $issues) {
     try {
         #region *Incidencia: Datos
@@ -173,6 +199,18 @@ foreach ($issue in $issues) {
         $issueAplicativo            = getOptionValue -datos $jsonOpciones -campo "customfield_24138" -id $issue.fields.customfield_24138;
         $issueEtapa                 = getOptionValue -datos $jsonOpciones -campo "customfield_24139" -id $issue.fields.customfield_24139;
         $issueIdPeticionBanco       = $issue.fields.customfield_24111;
+        $issueUsuarioBanco          = $issue.fields.customfield_24112;
+        $issueSolucion              = $issue.fields.customfield_24114 -replace "`t", "";
+        $issueSolucion              = $issueSolucion -replace "#", "";
+        $issueSolucion              = $issueSolucion -replace '\r?\n', ' ';
+        $issueDescripcionDetallada  = $issue.fields.description -replace "`t", "";
+        $issueDescripcionDetallada  = $issueDescripcionDetallada -replace "#", "";
+        $issueDescripcionDetallada  = $issueDescripcionDetallada -replace '\r?\n', ' ';
+        $issueResolucion            = $issue.fields.resolution.name;
+        $issueSubtasks              = $issue.fields.subtasks;
+
+        $listaWorkLogs = procesarSubTasksSoporte -issueSubtasks $issueSubtasks;
+
         #endregion
         #region *Tipo Incidencia
         if ($null -ne $issueIdPeticionBanco -and $issueIdPeticionBanco.Substring(0,2) -eq "RF") {
@@ -187,6 +225,7 @@ foreach ($issue in $issues) {
         if ($false -eq $issuesFileRead) {
             #region * Get Log Cambios:
             $issueQuery = $issueIdJira + '?expand=changelog';
+            #write-host $issueQuery
             $issueResponse = makJiraIssue $issueQuery;
         } else {
             $issueFile = $psPath + 'Issues\' + $issueIdJira + '.json';
@@ -197,18 +236,19 @@ foreach ($issue in $issues) {
         #endregion
         
         #region * Determina esfuerzo NTT
-        $effortNTT = 0; 
-        #$fechaPrimerCambio = $issueFecCreacionJR;
-        #if ($issueFecEscaladoNTT -ne "" -and $issueFecEscaladoNTT -lt $issueFecCreacionJR) { 
-        #    $fechaPrimerCambio = $issueFecEscaladoNTT;
-        #}
+        $effortNTT = '{}'; 
+        $fechaPrimerCambio = $issueFecCreacionJR;
+        if ($issueFecEscaladoNTT -ne "" -and $issueFecEscaladoNTT -lt $issueFecCreacionJR) { 
+            $fechaPrimerCambio = $issueFecEscaladoNTT;
+        }
 
         #$effortNTT = makCalEsfuerzoHoras -chLogHist $issueChLogHist -fecBase $fechaPrimerCambio;
+        $effortNTT = makCalEsfuerzoHorasSoporteServicios -chLogHist $issueChLogHist -fecBase $fechaPrimerCambio;
         #writeLog "Esfuerzo NTT: $($effortNTT)";
         #endregion
 
         #region * Determina esfuerzo BAN/OCC
-        $effortBanco = 0;
+        $effortBanco = '{}';
         #writeLog "Fecha primer cambio: $($issueFecCreadoSM)";
         if ("" -ne $issueFecCreadoSM) { 
             if ($issueFecEscaladoNTT -ne $issueFecCreadoSM) {
@@ -220,7 +260,8 @@ foreach ($issue in $issues) {
                     $fechaPrimerCambio = $issueFecCreacionJR; 
                 }
                 #writeLog "Fecha primer cambio: $($fechaPrimerCambio)";
-                $effortBanco = makCalEsfuerzoHoras -chLogHist $issueChLogHist -fecBase $fechaPrimerCambio;
+                #$effortBanco = makCalEsfuerzoHoras -chLogHist $issueChLogHist -fecBase $fechaPrimerCambio;
+                $effortBanco = makCalEsfuerzoHorasSoporteServicios -chLogHist $issueChLogHist -fecBase $fechaPrimerCambio;
             } else {
                 $effortBanco = $effortNTT;
             }
@@ -231,11 +272,13 @@ foreach ($issue in $issues) {
         
         #region * Valida ANS
         $ans = 'Si';
-        if ($effortNTT -gt $valorANS_NTTD) {
+        $esfuerzoNTT = [Int]$effortNTT.esfuerzo;
+        if ($esfuerzoNTT -gt $valorANS_NTTD) {
             $ans = "No";
         }
         $ansBanco = 'Si';
-        if ($effortBanco -gt $valorANSBanco) {
+        $esfuerzoBanco = [Int]$effortBanco.esfuerzo;
+        if ($esfuerzoBanco -gt $valorANSBanco) {
             $ansBanco = 'No';
         }
         #endregion
@@ -258,10 +301,79 @@ foreach ($issue in $issues) {
             $fechaUltimoCambio = $issueFecEntrReal; 
         }
 
-        #writeLog "Id Requerimiento#Descripcion#Prevista#Real#Inicial#Final#Escalado#Vencimiento#Fecha Creacion SM";
+        $indiceCambio = 0;
+
+        #se calcula el lead time y el time to market
+        if("" -ne $issueFechaCierre){
+            #writeLog "Fecha de cierre: $($issueFechaCierre)";
+            if ($fechaPrimerCambio.Substring(0,10) -eq $issueFechaCierre.Substring(0,10)) {
+                $indiceCambio = 1;
+            } else {
+                $indiceCambio = 0;
+            }
+            $leadTime = contarDias -indiceCambio $indiceCambio -fechaInicio $fechaPrimerCambio -fechaFin $issueFechaCierre;
+            $leadTime = $leadTime.diasHabiles;
+            #writeLog "Lead time: $($leadTime)";
+        } elseif ($issueEstado -eq "Closed") {
+            #writeLog "Fecha de cierre2: $($effortBanco.fechaCierre)";
+            if ($fechaPrimerCambio.Substring(0,10) -eq $effortBanco.fechaCierre.Substring(0,10)) {
+                $indiceCambio = 1;
+            } else {
+                $indiceCambio = 0;
+            }
+            $leadTime = contarDias -indiceCambio $indiceCambio -fechaInicio $fechaPrimerCambio -fechaFin $effortBanco.fechaCierre;
+            $leadTime = $leadTime.diasHabiles;
+            $issueFechaCierre = $effortBanco.fechaCierre;
+            #writeLog "Lead time: $($leadTime)";
+        } else {
+            $leadTime = 0;         
+        }
+
+        if("" -ne $issueFecEntrReal){
+            #writeLog "Fecha de cierre: $($issueFecEntrReal)";
+            if ($fechaPrimerCambio.Substring(0,10) -eq $issueFecEntrReal.Substring(0,10)) {
+                $indiceCambio = 1;
+            } else {
+                $indiceCambio = 0;
+            }
+            $timeToMarket = contarDias -indiceCambio $indiceCambio -fechaInicio $fechaPrimerCambio -fechaFin $issueFecEntrReal;
+            $timeToMarket = $timeToMarket.diasHabiles;
+            #writeLog "timeToMarket: $($timeToMarket)";
+        } elseif ($issueEstado -eq "Closed") {
+            $timeToMarket = $leadTime;
+            $issueFecEntrReal = $effortBanco.fechaCierre;
+        }else {
+            $timeToMarket = 0;
+        }
+
         #writeLog "$($issueIdJira)#$($issueDescripcion)#$($entregaPrevista)#$($entregaReal)#$($fechaPrimerCambio)#$($fechaUltimoCambio)#$($issueFecEscaladoNTT)#$($fechaVencimiento)#$($issueFecCreadoSM)";
-        $registro = "$($Entidad)#$($Proyecto)#$($Codigo)#$($Periodo)#$($Servicio)#$($TipoServicio)#$($issueIdJira)#$($issueDescripcion)#$($entregaPrevista)#$($entregaReal)#$($tipoRelacion)#$($idRelacionado)#$($descripcionRelacionado)#$($fechaRelacionado)#$($issuePrioridad)#$($fechaPrimerCambio)#$($fechaUltimoCambio)#$($effortNTT)#$($diasFDS)#$($diasBloqueo)#$($issueEfectividad)#$($diasHabiles)#$($ans)#$($issueEstado)#$($issueAssignee)#$($issueTipoSoporte)#$($issueFuncionalidad)#$($issueTipificacionCierre)#$($issueActualizacionDB)#$($issueModulo)#$($issueIndicadorHorarioExtra)#$($issueAplicativo)#$($issueEtapa)#$($issueFecEscaladoNTT)#$($fechaVencimiento)#$($issueFecCreadoSM)#$($effortBanco)#$($ansBanco)$($newLine)";
+        $registro = "$($Entidad)#$($Proyecto)#$($Codigo)#$($Periodo)#$($Servicio)#$($TipoServicio)#$($issueIdJira)#$($issueDescripcion)#"+
+            "$($entregaPrevista)#$($issueFecEntrReal)#$($tipoRelacion)#$($idRelacionado)#$($descripcionRelacionado)#$($fechaRelacionado)#$($issuePrioridad)#"+
+            "$($fechaPrimerCambio)#$($fechaUltimoCambio)#$($issueFechaCierre)#$($effortNTT.esfuerzo)#$($diasFDS)#$($effortNTT.bloqueo)#$($issueEfectividad)#$($diasHabiles)#"+
+            "$($ans)#$($issueEstado)#$($issueAssignee)#$($issueTipoSoporte)#$($issueFuncionalidad)#$($issueTipificacionCierre)#$($issueActualizacionDB)#"+
+            "$($issueModulo)#$($issueIndicadorHorarioExtra)#$($issueAplicativo)#$($issueEtapa)#$($issueFecEscaladoNTT)#$($fechaVencimiento)#$($issueFecCreadoSM)#"+
+            "$($effortNTT.esfuerzoS1)#$($effortNTT.esfuerzoS2)#$($effortNTT.esfuerzoS3)#$($effortNTT.esfuerzoS4)#$($effortNTT.esfuerzoS5)#$($effortBanco.esfuerzo)#"+
+            "$($leadTime)#$($timeToMarket)#$($ansBanco)$($newLine)";
         $registros = $registros + $registro;
+
+        #Carga del detalle de las incidencias
+        $detail = "Soporte#$($issueIdJira)#$($issueDescripcion)#$($issueAssignee)#$($issuePrioridad)#$($issueResolucion)#$($issueFecCreacionJR)#$($issueTipoSoporte)#"+
+        "$($issueFuncionalidad)#$($issueTipificacionCierre)#$($issueActualizacionDB)#$($issueModulo)#$($issueIndicadorHorarioExtra)#$($issueAplicativo)#$($issueEtapa)#"+
+        "NA#NA#$($issueIdPeticionBanco)#$($issueUsuarioBanco)#$($issueDescripcionDetallada)#$($issueSolucion)#01/01/1999#$($issueFecCreadoSM)#$($issueFecEscaladoNTT)#"+
+        "$($issueFechaCierre)#0#0#0#0#0#0#0#0#0#0#0#0#0#0#0#0#0#########$($newLine)";
+
+        $registrosDetail = $registrosDetail + $detail;
+
+        $worklogItems = $listaWorkLogs | ConvertFrom-Json;
+
+        writeLog "Work logs: $($worklogItems.length)";
+        for ($m=0; $m -lt $worklogItems.length; $m=$m+1) {
+            $workLogItem = $worklogItems[$m];
+            $registroWorkLog = "$($issueIdJira)#$($workLogItem.WorklogId)#$($workLogItem.Mes)#$($workLogItem.Servicio)#" + 
+            "$($workLogItem.TimeSpend)#$($workLogItem.Autor)#$($workLogItem.Descripcion)#$($workLogItem.Comentario)$($newLine)";
+
+            $registrosWorkLog = $registrosWorkLog + $registroWorkLog;
+        }
         #endregion
         $animItem = setAnimation -animItem $animItem;
     }
@@ -286,6 +398,19 @@ try {
     reportError -section "Generando archivo" -errorMsg $_ -errorTrace $_.ScriptStackTrace;
     exit;
 }
+try {
+    if (Test-Path -LiteralPath $fileResult2 -PathType Leaf) {
+        Remove-Item $fileResult2;
+    }
+    $registrosDetail >> $fileResult2;
+    write-host " Genera archivo CSV: $($fileResult2)";     
+    $fileNameDetail = $fileName + 'Detail';                         
+    makCvsToXlsx -workPath $workPath -fileName $fileNameDetail -fileExt "csv" -delete $true;
+} catch { 
+    $CursorTop += 5;
+    reportError -section "Generando archivo Detalle" -errorMsg $_ -errorTrace $_.ScriptStackTrace;
+    exit;
+}
 #endregion
 #region * Genera XLSX
 try {
@@ -293,6 +418,11 @@ try {
     $excelTelef = "$($workPath)$($fileName).xlsx";
     $csvNames = ReadExcelProceso -excelName $excelTelef -sheetName $idHoja;
     $csvNames.split(";");
+
+    $idHoja = "Hoja1";
+    $excelTelef = "$($workPath)$($fileName)Detail.xlsx";
+    $csvNames2 = ReadExcelProceso -excelName $excelTelef -sheetName $idHoja;
+    $csvNames2.split(";");
     $animItem = setAnimation -animItem $animItem;
 } catch {
     reportError -section "Genera XLSX local:" -errorMsg $_ -errorTrace $_.ScriptStackTrace;
@@ -304,12 +434,14 @@ Write-Host " Genero XLSX.                                                      "
 #region * Sábanda Global
 try {
     $idHojaReales = "Reales";
+    $idDetail = "Detalle";
     $excelGlobal = "$($workPathGlobal)BanOccidente-IndicadoresGestion.xlsx";
     $excelGlobalObj = New-Object -ComObject Excel.Application;
     $excelGlobalObj.Visible = $false;
     $workbookGlobal = $excelGlobalObj.Workbooks.Open($excelGlobal);
     Start-Sleep -Seconds 10;
     $hojaReales = $workbookGlobal.Sheets.Item($idHojaReales);
+    $hojaDetail = $workbookGlobal.Sheets.Item($idDetail);
     $animItem = setAnimation -animItem $animItem;
 } catch {
     reportError -section "Sabana Global:" -errorMsg $_ -errorTrace $_.ScriptStackTrace;
@@ -328,6 +460,18 @@ try {
     $hojaNombre = $idHojaIncidentes;
 } catch {
     reportError -section "Generando CSV:" -errorMsg $_ -errorTrace $_.ScriptStackTrace;
+    exit;
+}
+
+try {
+    $hojaDatos = $hojaDetail;
+    $hojaNombre = $idDetail;
+    $csvFile = "$($workPath)$($fileName)Detail-Hoja1.csv";
+    ProcesarHojaWorklog -hojaData $hojaDatos -hojaName $hojaNombre -csvProceso $csvFile;
+    $hojaDatos = $hojaIncidentes;
+    $hojaNombre = $idHojaIncidentes;
+} catch {
+    reportError -section "Carga CSV detalle:" -errorMsg $_ -errorTrace $_.ScriptStackTrace;
     exit;
 }
 $animItem = setAnimation -animItem $animItem;
