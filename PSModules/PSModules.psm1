@@ -627,7 +627,7 @@ function setPeriodo {
     $fechaBase = [DateTime]::ParseExact($periodoDate.fecha, "yyyy-MM-dd", $null);
     $PeriodoIni = ($fechaBase).ToString("yyyy-MM-dd");    
     $PeriodoFin = getFinalDate -periodoFile $periodoFile -dias $dias;
-    $result = " AND created > '2024-01-01' AND (updated > '$($PeriodoIni)' AND updated <= '$($PeriodoFin)')";
+    $result = " AND created > '2023-12-01' AND (updated > '$($PeriodoIni)' AND updated <= '$($PeriodoFin)')";
     writeLog "Periodo: $($result)";
     return $result;
 }

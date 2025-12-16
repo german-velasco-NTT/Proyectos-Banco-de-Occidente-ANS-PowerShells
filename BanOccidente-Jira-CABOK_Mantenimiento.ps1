@@ -23,9 +23,9 @@ switch ($ambiente) {
         $workPathGlobal = 'C:\Users\jcastisi\NTT DATA EMEAL\ITS&S DevSecOps - Documents\Proyectos\Banco de Occidente\ANS\';
     }
     'PROD' { 
-        $psPath = 'C:\Users\jcastisi\NTT DATA EMEAL\ITS&S DevSecOps - Documents\Proyectos\Banco de Occidente\ANS\PowerShells\';
+        $psPath = 'C:\Users\framirgu\NTT DATA EMEAL\EAS - CoE DevSecOps - ANS\PowerShells\';
         $workPath = 'C:\temp\BanOccidente\ANS\';
-        $workPathGlobal = 'C:\Users\jcastisi\NTT DATA EMEAL\ITS&S DevSecOps - Documents\Proyectos\Banco de Occidente\ANS\';
+        $workPathGlobal = 'C:\Users\framirgu\NTT DATA EMEAL\EAS - CoE DevSecOps - ANS\';
     }
     default {
         Write-Host " Debe ingresar el parámetro: -ambiente [DESA, QA, PROD]"
@@ -49,7 +49,7 @@ $Codigo = "EXT-000829-00009";
 $issueLabel = "";
 $issueComponente = "";
 $Servicio = "Bolsa de Horas";
-$TipoServicio = "Mantenimiento";
+#$TipoServicio = "Mantenimiento";
 $animItem = setAnimation -animItem $animItem;
 
 #endregion 
@@ -68,14 +68,14 @@ Write-Host " Carga datos homologacion.                                         "
 #endregion
 #region * Datos pruebas
 $keyTest = "";
-#$keyTest = "AND key = CABOK-14101"; $jqlPeriodo = "";
+#$keyTest = "AND key = CABOK-26457"; $jqlPeriodo = "";
 #endregion
 #region * Datos consulta Jira
 Write-Host " Define JQL.                                                       ";
 $jqlQuery = "project = CABOK $($jqlPeriodo) $($keyTest)";
 #$jqlQuery = "project = CABOK AND issuetype in (Corrective) $($jqlPeriodo) $($keyTest) &maxResults=1000&startAt=0";
 
-$selectFields = 'id,key,summary,created,assignee,priority,status,resolution,aggregateprogress,labels,components,subtasks,customfield_24132,customfield_24133,
+$selectFields = 'id,key,summary,issuetype,created,assignee,priority,status,resolution,aggregateprogress,labels,components,subtasks,customfield_24132,customfield_24133,
     customfield_24134,customfield_24135,customfield_10701,customfield_24136,customfield_23215,customfield_23216,customfield_23213,customfield_21900';
 #* customfield_24132: Combo-1 - Talla
 #* customfield_24133: Combo-2 - 
@@ -151,7 +151,7 @@ foreach ($issue in $issues) {
 
         writeLog "Key: $($issueIdJira) Estado $($issueEstado)";
 
-        
+        $TipoServicio = $issue.fields.issuetype.name;
         $issuePrioridad = $issue.fields.priority.name;        
         $issueDescripcion = $issue.fields.summary;
         $issueDescripcion = $issueDescripcion -replace "`t", "";

@@ -64,7 +64,8 @@ $animItem = setAnimation -animItem $animItem;
 #region * Periodo
 Write-Host " Determina periodo.                                                ";
 $periodoFile = $psPath + 'BanOccidente-Periodo-SoporteMantenimiento.json';
-$jqlPeriodo = setPeriodo -periodoFile $periodoFile -dias 0;
+$diasPeriodo = 0;
+$jqlPeriodo = setPeriodo -periodoFile $periodoFile -dias $diasPeriodo;
 $animItem = setAnimation -animItem $animItem;
 #endregion
 #region * Datos Homologacion
@@ -74,7 +75,7 @@ Write-Host " Carga datos homologacion.                                         "
 #endregion
 #region * Datos pruebas
 $keyTest = "";
-#$keyTest = "AND key = CABOK-27108"; $jqlPeriodo = "";
+#$keyTest = "AND key in (CABOK-119,CABOK-12621,CABOK-12911,CABOK-13039,CABOK-13040,CABOK-13041,CABOK-13042,CABOK-13043,CABOK-13044,CABOK-13045,CABOK-13046,CABOK-13047,CABOK-13048,CABOK-13061,CABOK-13214,CABOK-13215,CABOK-13216,CABOK-13219,CABOK-13373,CABOK-13536,CABOK-13543,CABOK-13589,CABOK-13590,CABOK-13591,CABOK-13592,CABOK-13593,CABOK-13594,CABOK-13596,CABOK-13597,CABOK-13598,CABOK-13600,CABOK-13601,CABOK-13603,CABOK-13604,CABOK-13605,CABOK-13606,CABOK-13607,CABOK-13608,CABOK-13609,CABOK-13610,CABOK-13611,CABOK-13612,CABOK-13613,CABOK-13614,CABOK-13615,CABOK-13616,CABOK-13634,CABOK-13671,CABOK-13694,CABOK-13840,CABOK-13841,CABOK-13842,CABOK-13844,CABOK-13845,CABOK-13846,CABOK-13882,CABOK-13900,CABOK-13921,CABOK-14072,CABOK-14165,CABOK-14322,CABOK-14328,CABOK-14333,CABOK-14515,CABOK-14516,CABOK-14630,CABOK-14655,CABOK-14656,CABOK-14657,CABOK-14658,CABOK-14813,CABOK-14816,CABOK-15156,CABOK-15360,CABOK-7433,CABOK-7434,CABOK-9532,CABOK-15895,CABOK-12901,CABOK-16103,CABOK-16492,CABOK-13780,CABOK-17990,CABOK-18165,CABOK-18273,CABOK-18267,CABOK-17817,CABOK-17736,CABOK-18464,CABOK-18771,CABOK-18769,CABOK-18723,CABOK-19387,CABOK-19369,CABOK-19334,CABOK-19329,CABOK-19321,CABOK-19319,CABOK-19314,CABOK-19310,CABOK-19340,CABOK-19336,CABOK-19331,CABOK-19323,CABOK-19308,CABOK-19698,CABOK-20053,CABOK-20049,CABOK-22108,CABOK-22799,CABOK-22849,CABOK-23796,CABOK-25960,CABOK-26078,CABOK-21873,CABOK-27765,CABOK-27737,CABOK-28426,CABOK-28479,CABOK-28477,CABOK-28543,CABOK-28531,CABOK-28514,CABOK-28510,CABOK-28502,CABOK-28489,CABOK-28481,CABOK-28582,CABOK-28578,CABOK-28572,CABOK-28566,CABOK-28562,CABOK-28560)"; $jqlPeriodo = "";
 #endregion
 #region * Datos consulta Jira
 Write-Host " Define JQL.                                                       ";
@@ -192,14 +193,16 @@ foreach ($issue in $issues) {
         $issueAssignee = $issue.fields.assignee.displayName;
         $issueTipoSoporte           = getOptionValue -datos $jsonOpciones -campo "customfield_24132" -id $issue.fields.customfield_24132;
         $issueFuncionalidad         = getOptionValue -datos $jsonOpciones -campo "customfield_24133" -id $issue.fields.customfield_24133;
+        Write-Host "IDFuncionalidad: $($issue.fields.customfield_24133)                                        ";
+        Write-Host "Funcionalidad: $($issueFuncionalidad)                                          ";
         $issueTipificacionCierre    = getOptionValue -datos $jsonOpciones -campo "customfield_24134" -id $issue.fields.customfield_24134;
         $issueActualizacionDB       = getOptionValue -datos $jsonOpciones -campo "customfield_24135" -id $issue.fields.customfield_24135;
         $issueModulo                = getOptionValue -datos $jsonOpciones -campo "customfield_24136" -id $issue.fields.customfield_24136;
         $issueIndicadorHorarioExtra = getOptionValue -datos $jsonOpciones -campo "customfield_24137" -id $issue.fields.customfield_24137;
         $issueAplicativo            = getOptionValue -datos $jsonOpciones -campo "customfield_24138" -id $issue.fields.customfield_24138;
         $issueEtapa                 = getOptionValue -datos $jsonOpciones -campo "customfield_24139" -id $issue.fields.customfield_24139;
-        $issueIdPeticionBanco       = $issue.fields.customfield_24111;
-        $issueUsuarioBanco          = $issue.fields.customfield_24112;
+        $issueIdPeticionBanco       = $issue.fields.customfield_24111 -replace '\r?\n', '';
+        $issueUsuarioBanco          = $issue.fields.customfield_24112 -replace '\r?\n', '';
         $issueSolucion              = $issue.fields.customfield_24114 -replace "`t", "";
         $issueSolucion              = $issueSolucion -replace "#", "";
         $issueSolucion              = $issueSolucion -replace '\r?\n', ' ';
@@ -213,8 +216,10 @@ foreach ($issue in $issues) {
 
         #endregion
         #region *Tipo Incidencia
-        if ($null -ne $issueIdPeticionBanco -and $issueIdPeticionBanco.Substring(0,2) -eq "RF") {
-            $issueTipoSoporte = "Peticion";
+        if ($null -ne $issueIdPeticionBanco -and '' -ne $issueIdPeticionBanco) {
+            if($issueIdPeticionBanco.Substring(0,2) -eq "RF") {
+                $issueTipoSoporte = "Peticion";
+            }
         }
         #endregion
         #region * Ajuste error digitación
@@ -498,6 +503,10 @@ Write-Host " Cerro sabana global.                                              "
 #region * Actualiza Periodo
 Write-Host "Actualizo periodo.                                                 ";
 $periodoNew = '{ "fecha": "' + (Get-date).ToString("yyyy-MM-dd") + '" }';
+if ($diasPeriodo -gt 0) {
+    $fechaFin = getFinalDate -periodoFile $periodoFile -dias $diasPeriodo;
+    $periodoNew = '{ "fecha": "' + $fechaFin.Substring(0,10) + '" }';
+}
 Set-Content -Path $periodoFile -Value $periodoNew;
 $animItem = setAnimation -animItem $animItem;
 #endregion

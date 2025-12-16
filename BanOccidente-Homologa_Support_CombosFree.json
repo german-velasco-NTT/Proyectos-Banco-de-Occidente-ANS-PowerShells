@@ -103,7 +103,8 @@
 			{ "id":"72474", "opcion": "Gestión - Reglas de negocio" },
 			{ "id":"74792", "opcion": "Constructor - cancelación" },
 			{ "id":"78039", "opcion": "Constitución de obligaciones" },
-			{ "id":"80506", "opcion": "Constructor - condiciones especiales" }
+			{ "id":"80506", "opcion": "Constructor - condiciones especiales" },
+			{ "id":"90613", "opcion": "Constructor - Causación" }
 		]
 	},
 	{
